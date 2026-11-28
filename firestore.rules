@@ -18,50 +18,49 @@ rules_version = '2';
 //   - user-scoped collections (config/allowlist, users/**): unchanged from
 //     before — admin-only / owner-only.
 
-function isSignedIn() {
-  return request.auth != null;
-}
+service cloud.firestore {
+  match /databases/{database}/documents {
 
-function isAdmin() {
-  return isSignedIn() && request.auth.token.email == 'y@aix.sc';
-}
-
-function isAllowlisted(email) {
-  return exists(/databases/$(database)/documents/config/allowlist/emails/$(email));
-}
-
-match /databases/{database}/documents {
-
-  // Admin allowlist: only y@aix.sc may read or write it.
-  match /config/allowlist/emails/{email} {
-    allow read: if isAdmin();
-    allow write: if isAdmin();
-  }
-
-  // Any other config the admin screen needs.
-  match /config/{doc} {
-    allow read: if isAdmin();
-    allow write: if isAdmin();
-  }
-
-  // Per-user data (saved articles, settings): each signed-in user owns their
-  // own subtree, keyed by their Firebase Auth uid. This is project-scoped —
-  // the dev project has its own test users, independent of prod's.
-  match /users/{uid} {
-    allow read, write: if isSignedIn() && request.auth.uid == uid;
-
-    match /{document=**} {
-      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    function isSignedIn() {
+      return request.auth != null;
     }
-  }
 
-  // Crawled/aggregated content (digests, trend cache, geo tags, etc.):
-  // public read, since it is the single shared dataset both dev and prod
-  // frontends read from, and it contains no personal data (see
-  // legal/PRIVACY.md section 3). Write is server-side only (the crawler
-  // Cloud Functions, deployed to THIS project only — never to dev).
-  match /{document=**} {
-    allow read: if true;
-    allow write: if false;
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'y@aix.sc';
+    }
+
+    // Admin allowlist: only y@aix.sc may read or write it.
+    match /config/allowlist/emails/{email} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Any other config the admin screen needs.
+    match /config/{doc} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Per-user data (saved articles, settings): each signed-in user owns
+    // their own subtree, keyed by their Firebase Auth uid. This is
+    // project-scoped — the dev project has its own test users, independent
+    // of prod's.
+    match /users/{uid} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+
+      match /{document=**} {
+        allow read, write: if isSignedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Crawled/aggregated content (digests, trend cache, geo tags, etc.):
+    // public read, since it is the single shared dataset both dev and prod
+    // frontends read from, and it contains no personal data (see
+    // legal/PRIVACY.md section 3). Write is server-side only (the crawler
+    // Cloud Functions, deployed to THIS project only — never to dev).
+    match /{document=**} {
+      allow read: if true;
+      allow write: if false;
+    }
   }
 }
