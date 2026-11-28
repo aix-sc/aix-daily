@@ -24,17 +24,19 @@ firestore.rules   Firestoreセキュリティルール（Admin allowlistモデ�
 
 ## 環境
 
-Firebaseプロジェクトは dev/prod を分離しています。
+Firebaseプロジェクトは dev/prod を分離していますが、**クロール・収集した研究データ（digests等のコンテンツ）とそのデータベースは `aix-daily-prod` 1つに共有**します（定期クロールを二重に走らせないため）。ユーザーデータ（Auth・Admin許可リスト・保存した記事）は、dev/prodそれぞれ独立して持ちます。
 
-| alias | project id | 用途 |
-|---|---|---|
-| dev | `aix-daily-dev` | 開発・動作確認 |
-| prod | `aix-daily-prod` | 本番（`daily.aix.sc`） |
+| alias | project id | 用途 | コンテンツDB | ユーザーDB |
+|---|---|---|---|---|
+| dev | `aix-daily-dev` | 開発・動作確認 | aix-daily-prodを読む（公開read） | 独自（テスト用） |
+| prod | `aix-daily-prod` | 本番（`daily.aix.sc`） | 自分自身（書き込みはCloud Functionsのみ） | 独自（本番） |
 
 ```bash
 firebase use dev     # 以降の firebase コマンドは aix-daily-dev に対して実行される
 firebase use prod    # 本番環境に切り替え
 ```
+
+定期クロール用のCloud Functions（HN・Literature・People等、今後移植予定）は **`aix-daily-prod` にのみデプロイ**してください。dev にデプロイすると同じ外部ソースへのクロールが二重に走ってしまいます。
 
 ## セットアップ（初回）
 

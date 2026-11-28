@@ -2,16 +2,21 @@ rules_version = '2';
 
 // AIx Daily — v1 Firestore security rules
 //
-// Model:
-//   - Anyone signed in with Google can use free features.
-//   - A single hardcoded admin (y@aix.sc) can read/write the allowlist
-//     collection (config/allowlist/emails/{email}).
-//   - Any account whose email appears in that allowlist gets `private: true`
-//     read access to private/beta-only collections (e.g. saved_articles with
-//     private flags, trend data, etc. — added as those features land).
+// Architecture decision (2026-11-28): dev and prod are separate Firebase
+// projects, but the CRAWLED/AGGREGATED CONTENT (digests, trend cache, geo
+// tags, etc.) lives in exactly one place — this project (aix-daily-prod) —
+// so scheduled crawling never runs twice and there is one source of truth
+// for research data. The dev web app reads this project's content
+// collections unauthenticated (see packages/web/src/firebase.ts, the
+// `contentDb` app). USER data (Auth-linked: allowlist, saved articles,
+// admin config) stays project-scoped — dev has its own, prod has its own.
 //
-// Nothing here replaces donation-based gating (v2): this is the v1
-// admin-invitation mechanism described in TERMS.md section 4.1.
+// So, in THIS project's rules:
+//   - content collections: public read (no PII, aggregated metadata only;
+//     see legal/PRIVACY.md section 3), write only via Admin SDK / Cloud
+//     Functions (server-side crawler), never from a client.
+//   - user-scoped collections (config/allowlist, users/**): unchanged from
+//     before — admin-only / owner-only.
 
 function isSignedIn() {
   return request.auth != null;
@@ -23,10 +28,6 @@ function isAdmin() {
 
 function isAllowlisted(email) {
   return exists(/databases/$(database)/documents/config/allowlist/emails/$(email));
-}
-
-function isPrivilegedUser() {
-  return isSignedIn() && isAllowlisted(request.auth.token.email);
 }
 
 match /databases/{database}/documents {
@@ -44,7 +45,8 @@ match /databases/{database}/documents {
   }
 
   // Per-user data (saved articles, settings): each signed-in user owns their
-  // own subtree, keyed by their Firebase Auth uid.
+  // own subtree, keyed by their Firebase Auth uid. This is project-scoped —
+  // the dev project has its own test users, independent of prod's.
   match /users/{uid} {
     allow read, write: if isSignedIn() && request.auth.uid == uid;
 
@@ -53,12 +55,13 @@ match /databases/{database}/documents {
     }
   }
 
-  // Everything else (cached digests, trend data, etc.) is server-written
-  // only (via Cloud Functions / admin SDK); clients get read-only access,
-  // with private-tier content additionally gated by isPrivilegedUser() once
-  // those fields exist on the documents.
+  // Crawled/aggregated content (digests, trend cache, geo tags, etc.):
+  // public read, since it is the single shared dataset both dev and prod
+  // frontends read from, and it contains no personal data (see
+  // legal/PRIVACY.md section 3). Write is server-side only (the crawler
+  // Cloud Functions, deployed to THIS project only — never to dev).
   match /{document=**} {
-    allow read: if isSignedIn();
+    allow read: if true;
     allow write: if false;
   }
 }

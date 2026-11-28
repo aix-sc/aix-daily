@@ -12,13 +12,26 @@ const ADMIN_EMAIL = 'y@aix.sc'
 // timeoutSeconds explicitly. None of these call out to this project's own
 // hosting origin, so there is no self-invocation path. Adjust maxInstances
 // upward only if real usage needs it — see /root/.claude/skills/.../cloud-cost-safety.
+//
+// NOTE (architecture, 2026-11-28): dev and prod are separate Firebase
+// projects, but the crawled/aggregated CONTENT database is shared — this
+// functions/ codebase is deployed to BOTH projects (Admin allowlist logic
+// needs to run in each), but the eventual scheduled crawler functions
+// (ported from the existing claude.ai-side AIx Daily pipeline — Hacker
+// News, Literature, People, Startups, Map, Venue, etc.) must be deployed to
+// aix-daily-prod ONLY (`firebase use prod && firebase deploy --only
+// functions:<crawlerFnName>`), never to dev, so crawling never runs twice
+// against the same external sources. When those functions are added here,
+// mark each one clearly with a comment to that effect.
 
 /**
  * Callable: admin-only. Grants or revokes private-feature access for an
- * email address. This is the server-side counterpart to the Admin screen —
- * keeping it in a Cloud Function (rather than trusting client-side writes
- * alone) means the "only y@aix.sc can grant access" rule is enforced even if
- * someone bypasses the Firestore rules check in a future client build.
+ * email address. Project-scoped — each of dev/prod manages its own
+ * allowlist of test/real users. This is the server-side counterpart to the
+ * Admin screen — keeping it in a Cloud Function (rather than trusting
+ * client-side writes alone) means the "only y@aix.sc can grant access"
+ * rule is enforced even if someone bypasses the Firestore rules check in a
+ * future client build.
  */
 export const setAllowlistEntry = onCall(
   { maxInstances: 3, timeoutSeconds: 15, concurrency: 1 },
@@ -47,7 +60,8 @@ export const setAllowlistEntry = onCall(
 
 /**
  * Placeholder for the Gemini-backed features (Trend narrative generation,
- * etc.) planned for a follow-up pass. Kept here as a stub so the project
+ * etc.) planned for a follow-up pass. PROD-ONLY once implemented (it reads
+ * the shared content database). Kept here as a stub so the project
  * structure and cost-safety defaults (maxInstances, timeout) are in place
  * before the real prompt/response logic is written.
  */
