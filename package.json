@@ -1,0 +1,16 @@
+{
+  "name": "aix-daily",
+  "private": true,
+  "packageManager": "yarn@4.5.3",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "yarn workspace @aix-daily/web dev",
+    "build": "yarn workspace @aix-daily/web build",
+    "lint": "yarn workspace @aix-daily/web lint"
+  }
+}

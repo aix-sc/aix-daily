@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "aix-daily-dev",
+    "dev": "aix-daily-dev",
+    "prod": "aix-daily-prod"
+  }
+}

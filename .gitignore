@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.firebase/
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+functions/lib/
+.yarn/*
+!.yarn/releases
+!.yarn/plugins
+!.yarn/sdks
+!.yarn/versions

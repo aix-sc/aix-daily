@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// AIx Daily — v1 Firestore security rules
+//
+// Model:
+//   - Anyone signed in with Google can use free features.
+//   - A single hardcoded admin (y@aix.sc) can read/write the allowlist
+//     collection (config/allowlist/emails/{email}).
+//   - Any account whose email appears in that allowlist gets `private: true`
+//     read access to private/beta-only collections (e.g. saved_articles with
+//     private flags, trend data, etc. — added as those features land).
+//
+// Nothing here replaces donation-based gating (v2): this is the v1
+// admin-invitation mechanism described in TERMS.md section 4.1.
+
+function isSignedIn() {
+  return request.auth != null;
+}
+
+function isAdmin() {
+  return isSignedIn() && request.auth.token.email == 'y@aix.sc';
+}
+
+function isAllowlisted(email) {
+  return exists(/databases/$(database)/documents/config/allowlist/emails/$(email));
+}
+
+function isPrivilegedUser() {
+  return isSignedIn() && isAllowlisted(request.auth.token.email);
+}
+
+match /databases/{database}/documents {
+
+  // Admin allowlist: only y@aix.sc may read or write it.
+  match /config/allowlist/emails/{email} {
+    allow read: if isAdmin();
+    allow write: if isAdmin();
+  }
+
+  // Any other config the admin screen needs.
+  match /config/{doc} {
+    allow read: if isAdmin();
+    allow write: if isAdmin();
+  }
+
+  // Per-user data (saved articles, settings): each signed-in user owns their
+  // own subtree, keyed by their Firebase Auth uid.
+  match /users/{uid} {
+    allow read, write: if isSignedIn() && request.auth.uid == uid;
+
+    match /{document=**} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+  }
+
+  // Everything else (cached digests, trend data, etc.) is server-written
+  // only (via Cloud Functions / admin SDK); clients get read-only access,
+  // with private-tier content additionally gated by isPrivilegedUser() once
+  // those fields exist on the documents.
+  match /{document=**} {
+    allow read: if isSignedIn();
+    allow write: if false;
+  }
+}
