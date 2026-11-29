@@ -14,6 +14,7 @@ __metadata:
     eslint: "npm:^9.17.0"
     eslint-plugin-vue: "npm:^9.32.0"
     firebase: "npm:^11.1.0"
+    marked: "npm:^15.0.0"
     sass: "npm:^1.83.0"
     typescript: "npm:^5.7.2"
     vite: "npm:^6.0.5"
@@ -2415,6 +2416,15 @@ __metadata:
   dependencies:
     "@jridgewell/sourcemap-codec": "npm:^1.5.5"
   checksum: 10c0/299378e38f9a270069fc62358522ddfb44e94244baa0d6a8980ab2a9b2490a1d03b236b447eee309e17eb3bddfa482c61259d47960eb018a904f0ded52780c4a
+  languageName: node
+  linkType: hard
+
+"marked@npm:^15.0.0":
+  version: 15.0.12
+  resolution: "marked@npm:15.0.12"
+  bin:
+    marked: bin/marked.js
+  checksum: 10c0/e09da211544b787ecfb25fed07af206060bf7cd6d9de6cb123f15c496a57f83b7aabea93340aaa94dae9c94e097ae129377cad6310abc16009590972e85f4212
   languageName: node
   linkType: hard
 

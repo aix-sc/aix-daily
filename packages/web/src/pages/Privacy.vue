@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MarkdownView from '../components/MarkdownView.vue'
+
 const content = `# プライバシーポリシー（AIx Daily）
 
 最終改定日：2026年11月28日
@@ -65,6 +67,6 @@ const content = `# プライバシーポリシー（AIx Daily）
 
 <template>
   <v-container style="max-width: 720px" class="py-8">
-    <div class="text-body-1" style="white-space: pre-wrap; line-height: 1.9">{{ content }}</div>
+    <MarkdownView :content="content" />
   </v-container>
 </template>
