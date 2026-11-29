@@ -41,4 +41,22 @@ const html = computed(() => marked.parse(props.content, { async: false }) as str
 .markdown-body :deep(strong) {
   font-weight: 700;
 }
+.markdown-body :deep(table) {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0 0 1.25rem;
+  font-size: 0.92rem;
+}
+.markdown-body :deep(th),
+.markdown-body :deep(td) {
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown-body :deep(th) {
+  background: rgba(0, 0, 0, 0.04);
+  font-weight: 700;
+  white-space: nowrap;
+}
 </style>

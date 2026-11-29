@@ -38,6 +38,7 @@ const { user, isAdmin, loading } = useAuth()
     <v-footer border class="d-flex justify-center text-caption text-medium-emphasis">
       <router-link to="/terms" class="mx-2">利用規約</router-link>
       <router-link to="/privacy" class="mx-2">プライバシーポリシー</router-link>
+      <router-link to="/tokushoho" class="mx-2">特定商取引法に基づく表記</router-link>
       <span class="mx-2">AIx Project</span>
     </v-footer>
   </v-app>
