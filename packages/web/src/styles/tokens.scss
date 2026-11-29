@@ -1,0 +1,44 @@
+// AIx Mono Grid — shared design tokens.
+// Square corners, thin 1px line borders, monospace labels/numbers, a single
+// accent color used sparingly (badges, links, emphasis).
+:root {
+  --bg: #ffffff;
+  --ink: #0e0e10;
+  --muted: #6b6b70;
+  --line: #e2e2e4;
+  --fbg: #f4f4f5;
+  --accent: #2e6cf6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0b0b0c;
+    --ink: #f2f2f3;
+    --muted: #9a9aa0;
+    --line: #2a2a2d;
+    --fbg: #18181a;
+    --accent: #6ea8ff;
+  }
+}
+
+:root[data-theme='dark'] {
+  --bg: #0b0b0c;
+  --ink: #f2f2f3;
+  --muted: #9a9aa0;
+  --line: #2a2a2d;
+  --fbg: #18181a;
+  --accent: #6ea8ff;
+}
+
+.mono {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+.kicker {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
