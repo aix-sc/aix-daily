@@ -1,0 +1,106 @@
+/**
+ * "hf" digest: Hugging Face trending models/datasets/spaces + Daily Papers.
+ * Simplified v1 — see types.ts for why this isn't the old rich schema.
+ */
+import { onSchedule } from "firebase-functions/v2/scheduler";
+import { fetchJson } from "../lib/http";
+import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
+import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
+import type { DigestDoc, DigestItem } from "./types";
+
+interface HfModel {
+  id: string;
+  likes?: number;
+  downloads?: number;
+  pipeline_tag?: string;
+}
+interface HfDataset {
+  id: string;
+  likes?: number;
+  downloads?: number;
+}
+interface HfSpace {
+  id: string;
+  likes?: number;
+}
+interface HfPaper {
+  paper?: { id?: string; title?: string; summary?: string; upvotes?: number };
+  title?: string;
+}
+
+async function fetchHfSnapshot() {
+  const [models, datasets, spaces, papers] = await Promise.all([
+    fetchJson<HfModel[]>("https://huggingface.co/api/models?sort=trending&limit=15"),
+    fetchJson<HfDataset[]>("https://huggingface.co/api/datasets?sort=trending&limit=12"),
+    fetchJson<HfSpace[]>("https://huggingface.co/api/spaces?sort=trending&limit=12"),
+    fetchJson<HfPaper[]>("https://huggingface.co/api/daily_papers").catch(() => []),
+  ]);
+  return { models, datasets, spaces, papers };
+}
+
+async function buildHfDigest(date: string): Promise<DigestDoc> {
+  const snapshot = await fetchHfSnapshot();
+
+  const systemInstruction =
+    "You are a research-digest writer for AIx{}, a Musashino University AI " +
+    "research lab (production-survivability, semantic-microscope, and " +
+    "synthetic-choreography themes). Given raw Hugging Face trending-model, " +
+    "dataset, space and daily-papers data, write a concise bilingual (Japanese " +
+    "+ English) daily digest. Be factual: only state what the data shows, " +
+    "note gaps/uncertainty, and never invent benchmark numbers that aren't in " +
+    "the input. Output strictly as the requested JSON shape.";
+
+  const prompt = `Today's date (JST): ${date}
+
+Raw Hugging Face data (trending, so "today" reflects current snapshot, not necessarily posts made today):
+${JSON.stringify(snapshot).slice(0, 60_000)}
+
+Write a JSON object with exactly these keys:
+- overview (Japanese, 3-6 sentences on what's notable across models/datasets/spaces/papers)
+- overview_en (English translation, not necessarily literal)
+- keywords (6-15 Japanese keyword strings capturing the day's themes)
+- keywords_en (English equivalents, same count and order)
+- items: array of up to 12 objects {title, title_en, url, summary, summary_en, ref}
+  covering the most notable trending models/datasets/spaces and 2-4 daily papers
+- statusNote (Japanese: what you used, what you skipped, any caveats)
+- statusNote_en (English equivalent)`;
+
+  const result = await generateJson<{
+    overview: string;
+    overview_en: string;
+    keywords: string[];
+    keywords_en: string[];
+    items: DigestItem[];
+    statusNote: string;
+    statusNote_en: string;
+  }>({ systemInstruction, prompt, maxOutputTokens: 4096 });
+
+  const now = new Date().toISOString();
+  return {
+    source: "hf",
+    date,
+    fetchedAt: now,
+    generator: "gemini-v1",
+    model: DEFAULT_MODEL,
+    ...result,
+    version: 1,
+    updatedAt: now,
+  };
+}
+
+export const hfDigest = onSchedule(
+  {
+    schedule: "45 7 * * *", // 07:45 JST daily
+    timeZone: "Asia/Tokyo",
+    region: "asia-northeast1",
+    secrets: [GEMINI_API_KEY],
+    maxInstances: 1,
+    timeoutSeconds: 300,
+    memory: "512MiB",
+  },
+  async () => {
+    const date = todayJst();
+    const doc = await buildHfDigest(date);
+    await contentDb.collection("digests").doc(digestDocId("hf", date)).set(doc);
+  }
+);

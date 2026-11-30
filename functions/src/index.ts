@@ -89,3 +89,9 @@ export const onAllowlistChange = onDocumentWritten(
     void existsAfter
   },
 )
+
+// Scheduled crawler/digest Cloud Functions (hf/hn/lit/people/startup/home).
+// PROD-ONLY: deploy with `firebase use prod && firebase deploy --only functions`.
+// See functions/src/digests/README-DIGESTS.md for what each one does and
+// the known v1 simplifications vs. the old claude.ai pipeline.
+export * from './digests'
