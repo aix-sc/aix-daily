@@ -66,18 +66,6 @@ const features = [
         </v-col>
       </v-row>
     </v-container>
-
-    <v-divider />
-
-    <v-container style="max-width: 880px" class="py-8">
-      <p class="text-caption mono" style="color: var(--muted)">
-        本サイトは現在準備中です。詳細は
-        <router-link to="/terms">利用規約</router-link>
-        および
-        <router-link to="/privacy">プライバシーポリシー</router-link>
-        をご覧ください。
-      </p>
-    </v-container>
   </div>
 </template>
 
