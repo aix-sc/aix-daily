@@ -19,6 +19,8 @@
  * under a `generator: "gemini-v1"` tag (see DigestDoc.generator below).
  */
 
+import type { GeminiUsage } from "../lib/gemini";
+
 export type DigestSource = "hf" | "hn" | "lit" | "people" | "startup" | "home";
 
 export interface DigestItem {
@@ -51,13 +53,12 @@ export interface DigestDoc {
   statusNote: string;
   statusNote_en: string;
 
-  /** Rough cost bookkeeping, analogous to the old `usage` field but driven
-   *  by the Gemini API's own usageMetadata rather than session logs. */
-  usage?: {
-    model: string;
-    inputTokens: number;
-    outputTokens: number;
-  };
+  /** Cost tracking, analogous to the old `usage` field but driven by the
+   *  Gemini API's own usageMetadata rather than session logs. This is an
+   *  ESTIMATE from token counts × pricing.ts's table, not a real GCP billing
+   *  figure — see functions/src/digests/README-DIGESTS.md "Cost tracking".
+   *  Summed across every Gemini call this run made. */
+  usage?: GeminiUsage;
 
   version: number;
   updatedAt: string; // ISO 8601 UTC

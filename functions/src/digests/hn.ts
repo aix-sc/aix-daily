@@ -67,7 +67,7 @@ Write a JSON object with exactly these keys:
   not article bodies or comment threads)
 - statusNote_en`;
 
-  const result = await generateJson<{
+  const { data: result, usage } = await generateJson<{
     overview: string;
     overview_en: string;
     keywords: string[];
@@ -83,8 +83,9 @@ Write a JSON object with exactly these keys:
     date,
     fetchedAt: now,
     generator: "gemini-v1",
-    model: DEFAULT_MODEL,
+    model: usage.model,
     ...result,
+    usage,
     version: 1,
     updatedAt: now,
   };

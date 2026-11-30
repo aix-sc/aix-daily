@@ -29,7 +29,10 @@ async function revoke(email: string) {
 <template>
   <v-container v-if="!loading" style="max-width: 640px" class="py-8">
     <template v-if="isAdmin">
-      <h1 class="text-h5 mb-4">Admin — プライベート機能の招待</h1>
+      <div class="d-flex align-center justify-space-between mb-4">
+        <h1 class="text-h5">Admin — プライベート機能の招待</h1>
+        <v-btn to="/admin/usage" variant="outlined" rounded="0" size="small">トークン使用量・推定費用</v-btn>
+      </div>
       <v-form @submit.prevent="grant">
         <v-text-field v-model="newEmail" label="メールアドレス" placeholder="user@example.com" variant="outlined" density="comfortable" />
         <v-btn type="submit" color="primary" class="mt-2">招待する</v-btn>

@@ -10,6 +10,7 @@
  */
 import { GoogleGenAI } from "@google/genai";
 import { defineSecret } from "firebase-functions/params";
+import { estimateCostUsd } from "./pricing";
 
 export const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 
@@ -34,6 +35,42 @@ function getClient(): GoogleGenAI {
 export const DEFAULT_MODEL = "gemini-3.8-flash";
 
 /**
+ * Token usage for one logical digest-build call (may span more than one
+ * underlying API call, e.g. the JSON-repair retry in generateJson — in that
+ * case token counts are SUMMED across both so cost tracking reflects what
+ * was actually spent, not just the final successful call).
+ */
+export interface GeminiUsage {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  /** null if the model isn't in pricing.ts's table — never a guessed number. */
+  estimatedCostUsd: number | null;
+}
+
+function toUsage(model: string, responses: Array<{ usageMetadata?: unknown }>): GeminiUsage {
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let totalTokens = 0;
+  for (const r of responses) {
+    const u = r.usageMetadata as
+      | { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number }
+      | undefined;
+    inputTokens += u?.promptTokenCount ?? 0;
+    outputTokens += u?.candidatesTokenCount ?? 0;
+    totalTokens += u?.totalTokenCount ?? 0;
+  }
+  return {
+    model,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    estimatedCostUsd: estimateCostUsd(model, inputTokens, outputTokens),
+  };
+}
+
+/**
  * Ask Gemini to produce JSON matching a hand-described shape. We don't use
  * the SDK's strict `responseSchema` here (keeps this helper source-agnostic
  * across very different digest shapes); instead we request
@@ -45,7 +82,7 @@ export async function generateJson<T = unknown>(opts: {
   prompt: string;
   model?: string;
   maxOutputTokens?: number;
-}): Promise<T> {
+}): Promise<{ data: T; usage: GeminiUsage }> {
   const ai = getClient();
   const model = opts.model ?? DEFAULT_MODEL;
 
@@ -63,7 +100,7 @@ export async function generateJson<T = unknown>(opts: {
   const first = await call(opts.prompt);
   const firstText = first.text ?? "";
   try {
-    return JSON.parse(firstText) as T;
+    return { data: JSON.parse(firstText) as T, usage: toUsage(model, [first]) };
   } catch (err) {
     // One repair attempt: hand the broken output back and ask for valid JSON.
     const repaired = await call(
@@ -71,7 +108,7 @@ export async function generateJson<T = unknown>(opts: {
         `(error: ${(err as Error).message}). Return ONLY corrected valid JSON, ` +
         `no markdown fences, no commentary:\n\n${firstText}`
     );
-    return JSON.parse(repaired.text ?? "") as T;
+    return { data: JSON.parse(repaired.text ?? "") as T, usage: toUsage(model, [first, repaired]) };
   }
 }
 
@@ -81,15 +118,16 @@ export async function generateText(opts: {
   prompt: string;
   model?: string;
   maxOutputTokens?: number;
-}): Promise<string> {
+}): Promise<{ text: string; usage: GeminiUsage }> {
+  const model = opts.model ?? DEFAULT_MODEL;
   const ai = getClient();
   const res = await ai.models.generateContent({
-    model: opts.model ?? DEFAULT_MODEL,
+    model,
     contents: opts.prompt,
     config: {
       systemInstruction: opts.systemInstruction,
       maxOutputTokens: opts.maxOutputTokens ?? 4096,
     },
   });
-  return res.text ?? "";
+  return { text: res.text ?? "", usage: toUsage(model, [res]) };
 }
