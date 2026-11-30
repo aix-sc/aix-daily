@@ -7,11 +7,11 @@ const { user, isAdmin, loading } = useAuth()
 
 <template>
   <v-app class="aix-app">
-    <v-app-bar flat border color="transparent">
+    <v-app-bar flat border color="panel">
       <v-app-bar-title>
         <router-link to="/" class="text-decoration-none text-high-emphasis brand-mark">
-          <img src="/favicon.svg" alt="" width="22" height="22" class="mr-2" />
-          <span>AIx Daily</span>
+          <img src="/favicon.svg" alt="" width="30" height="30" class="mr-3 brand-logo" />
+          <span class="brand-text">AIx<i>{ }</i> Daily</span>
         </router-link>
       </v-app-bar-title>
 
@@ -52,11 +52,29 @@ const { user, isAdmin, loading } = useAuth()
   background: var(--bg);
   color: var(--ink);
 }
+:deep(.v-app-bar.bg-panel) {
+  background: var(--bg) !important;
+  border-color: var(--line) !important;
+}
 .brand-mark {
   display: inline-flex;
   align-items: center;
   color: var(--ink);
   font-weight: 600;
+}
+.brand-logo {
+  border-radius: 7px;
+  display: block;
+  flex: 0 0 auto;
+}
+.brand-text {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.brand-text i {
+  color: var(--accent);
+  font-style: italic;
 }
 :deep(.v-footer a) {
   color: var(--muted);
