@@ -10,7 +10,7 @@
   ],
   "scripts": {
     "dev": "yarn workspace @aix-daily/web dev",
-    "build": "yarn workspace @aix-daily/web build",
+    "build": "yarn workspace @aix-daily/web build && yarn workspace functions build",
     "lint": "yarn workspace @aix-daily/web lint"
   }
 }

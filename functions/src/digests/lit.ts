@@ -1,49 +1,84 @@
 /**
- * "lit" digest: recent arXiv listings filtered/summarized for relevance to
+ * "lit" digest: recent arXiv preprints filtered/summarized for relevance to
  * AIx{}'s research themes. Simplified v1 — see types.ts.
  *
- * Uses the public arXiv API (no key): http://export.arxiv.org/api/query
+ * Fetched via the OpenAlex API (https://api.openalex.org/works), not
+ * arXiv's own export.arxiv.org endpoint. arXiv's endpoint intermittently
+ * 403s requests from cloud-provider IP ranges (Cloud Functions included;
+ * see git history for the investigation) — an anti-abuse measure against
+ * shared cloud-IP pools, not something fixable from the request side alone.
+ * OpenAlex indexes arXiv's own preprints (including same-day submissions)
+ * and has no such blocking, so we query OpenAlex and filter to arXiv as
+ * the source — same underlying papers, same freshness, no key required.
  */
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { fetchText } from "../lib/http";
+import { fetchJson } from "../lib/http";
 import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
 import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
 import type { DigestDoc, DigestItem } from "./types";
 
-const ARXIV_QUERY =
-  "http://export.arxiv.org/api/query?search_query=" +
-  encodeURIComponent("cat:cs.AI OR cat:cs.IR OR cat:cs.CL") +
-  "&sortBy=submittedDate&sortOrder=descending&max_results=40";
+// OpenAlex source id for arXiv (Cornell University) — see
+// https://api.openalex.org/sources?search=arxiv. Pulling from this one
+// source mirrors the old export.arxiv.org query's scope (recent arXiv
+// preprints) rather than all of OpenAlex's much broader journal corpus.
+const ARXIV_SOURCE_ID = "S4306400194";
+const OPENALEX_MAILTO = "aix-daily@aix.sc"; // OpenAlex's "polite pool" convention for faster, more reliable service — no account/key needed.
+
+interface OpenAlexWork {
+  id: string;
+  title: string | null;
+  publication_date: string | null;
+  abstract_inverted_index?: Record<string, number[]>;
+  primary_location?: { landing_page_url?: string | null; pdf_url?: string | null };
+}
+interface OpenAlexListResponse {
+  results: OpenAlexWork[];
+}
+
+/** OpenAlex doesn't return a plain-text abstract — it returns a word -> [
+ *  positions ] inverted index (to save space / for search indexing). Rebuild
+ *  the sentence by placing each word at its listed position(s). */
+function reconstructAbstract(idx: Record<string, number[]> | undefined): string {
+  if (!idx) return "";
+  const slots: string[] = [];
+  for (const [word, positions] of Object.entries(idx)) {
+    for (const p of positions) slots[p] = word;
+  }
+  return slots.join(" ").trim();
+}
 
 interface ArxivEntry {
-  id: string;
+  /** The real arxiv.org abstract-page URL when OpenAlex has it, else falls
+   *  back to the OpenAlex work URL — Gemini is told which one it's getting
+   *  (see the prompt) so it doesn't mislabel an OpenAlex URL as an arxiv id. */
+  url: string;
   title: string;
   summary: string;
   published: string;
 }
 
-function parseArxivAtom(xml: string): ArxivEntry[] {
-  const entries: ArxivEntry[] = [];
-  const blockRe = /<entry>([\s\S]*?)<\/entry>/g;
-  let m: RegExpExecArray | null;
-  while ((m = blockRe.exec(xml))) {
-    const b = m[1];
-    const id = (/<id>([\s\S]*?)<\/id>/.exec(b)?.[1] ?? "").trim();
-    const title = (/<title>([\s\S]*?)<\/title>/.exec(b)?.[1] ?? "")
-      .replace(/\s+/g, " ")
-      .trim();
-    const summary = (/<summary>([\s\S]*?)<\/summary>/.exec(b)?.[1] ?? "")
-      .replace(/\s+/g, " ")
-      .trim();
-    const published = (/<published>([\s\S]*?)<\/published>/.exec(b)?.[1] ?? "").trim();
-    if (id && title) entries.push({ id, title, summary, published });
-  }
-  return entries;
+async function fetchRecentArxivViaOpenAlex(days = 5, limit = 40): Promise<ArxivEntry[]> {
+  const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  const url =
+    "https://api.openalex.org/works?filter=" +
+    encodeURIComponent(`primary_location.source.id:${ARXIV_SOURCE_ID},from_publication_date:${from}`) +
+    `&sort=publication_date:desc&per-page=${limit}` +
+    "&select=" +
+    encodeURIComponent("id,title,publication_date,abstract_inverted_index,primary_location") +
+    `&mailto=${encodeURIComponent(OPENALEX_MAILTO)}`;
+  const data = await fetchJson<OpenAlexListResponse>(url, { timeoutMs: 20_000 });
+  return (data.results || [])
+    .filter((w) => w.title)
+    .map((w) => ({
+      url: w.primary_location?.landing_page_url || w.id,
+      title: w.title as string,
+      summary: reconstructAbstract(w.abstract_inverted_index),
+      published: w.publication_date || "",
+    }));
 }
 
 async function buildLitDigest(date: string): Promise<DigestDoc> {
-  const xml = await fetchText(ARXIV_QUERY, { timeoutMs: 20_000 });
-  const entries = parseArxivAtom(xml);
+  const entries = await fetchRecentArxivViaOpenAlex();
 
   // AIx's relevance guide (config/aix.relevanceGuide_en in the old system)
   // should ideally be loaded from Firestore config/aix here and injected
@@ -57,8 +92,8 @@ async function buildLitDigest(date: string): Promise<DigestDoc> {
 
   const systemInstruction =
     "You are a research-digest writer for AIx{}, a Musashino University AI " +
-    "research lab. Given a batch of recent arXiv abstracts, pick the ones " +
-    "most relevant to the lab's themes and write a concise bilingual " +
+    "research lab. Given a batch of recent arXiv preprint abstracts, pick the " +
+    "ones most relevant to the lab's themes and write a concise bilingual " +
     "(Japanese + English) digest explaining why each is relevant. Do not " +
     "invent connections that aren't plausible from the abstract alone.";
 
@@ -66,7 +101,7 @@ async function buildLitDigest(date: string): Promise<DigestDoc> {
 
 ${aixThemesHint}
 
-Recent arXiv entries (id, title, abstract, published date):
+Recent arXiv preprint entries (url, title, abstract, published date):
 ${JSON.stringify(entries).slice(0, 60_000)}
 
 Write a JSON object with exactly these keys:
@@ -75,11 +110,14 @@ Write a JSON object with exactly these keys:
 - keywords (6-15 Japanese keywords)
 - keywords_en
 - items: array of the 6-10 MOST relevant papers as objects
-  {title, title_en, url (the arxiv abstract URL), summary, summary_en, ref (arxiv id)}.
+  {title, title_en, url (copy the entry's own "url" field verbatim), summary,
+  summary_en, ref (the arxiv id if the url contains one, e.g. "2301.00001",
+  else the title)}.
   summary should briefly explain WHY it's relevant to AIx's themes, not just
   restate the abstract.
-- statusNote (Japanese: note the search scope — cs.AI/cs.IR/cs.CL, most-recent
-  40 — and that only abstracts were read, not full papers)
+- statusNote (Japanese: note the search scope — recent arXiv preprints via
+  OpenAlex, most-recent ${entries.length} — and that only abstracts were
+  read, not full papers)
 - statusNote_en`;
 
   const { data: result, usage } = await generateJson<{

@@ -3,10 +3,19 @@ import { getAnalytics, isSupported as analyticsIsSupported, logEvent } from 'fir
 import {
   getAuth,
   GoogleAuthProvider,
+  EmailAuthProvider,
+  RecaptchaVerifier,
   signInWithPopup,
+  linkWithPopup,
+  signInWithPhoneNumber,
+  isSignInWithEmailLink,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
+  linkWithCredential,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   type User,
+  type ConfirmationResult,
 } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 
@@ -79,8 +88,14 @@ export const contentDb = getFirestore(contentApp)
 
 const googleProvider = new GoogleAuthProvider()
 
+/** Sign in with an ALREADY-linked Google account (sign-in only; never creates a new account — see functions/src/index.ts phoneOnlySignUp). */
 export function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider)
+}
+
+/** Link Google to the current (phone-created) account during onboarding, so Google becomes an extra sign-in method and its verified email is available as the contact email. */
+export function linkGoogle() {
+  return linkWithPopup(auth.currentUser!, googleProvider)
 }
 
 export function signOut() {
@@ -89,4 +104,53 @@ export function signOut() {
 
 export function watchAuth(cb: (user: User | null) => void) {
   return onAuthStateChanged(auth, cb)
+}
+
+// ---- Phone sign-up / sign-in --------------------------------------------
+// A reCAPTCHA verifier must be attached to a visible container element
+// before sendPhoneCode is called; pages create one with containerId
+// 'recaptcha-container' and let this module own the instance.
+let recaptcha: RecaptchaVerifier | null = null
+
+export function sendPhoneCode(e164: string, containerId: string): Promise<ConfirmationResult> {
+  recaptcha ??= new RecaptchaVerifier(auth, containerId, { size: 'invisible' })
+  return signInWithPhoneNumber(auth, e164, recaptcha)
+}
+
+// ---- Email link (passwordless) — used both as the onboarding "contact
+// email" confirmation and, afterward, as a sign-in method -----------------
+// Requires "Email link (passwordless sign-in)" to be turned on in Firebase
+// Console > Authentication > Sign-in method (a one-time toggle; see the
+// deploy notes this session's final summary gives).
+const EMAIL_LINK_STORAGE_KEY = 'aix-daily-email-link-address'
+
+function actionCodeSettings(redirectPath: string) {
+  return { url: `${window.location.origin}${redirectPath}`, handleCodeInApp: true }
+}
+
+/** Send a sign-in/verification link to `email`. Works both for onboarding (confirming a contact email on an already-signed-in account; pass redirectPath: '/onboarding' so the link lands back on that page directly) and for signing in on /signin (the default). */
+export async function sendEmailLink(email: string, redirectPath = '/signin') {
+  await sendSignInLinkToEmail(auth, email, actionCodeSettings(redirectPath))
+  window.localStorage.setItem(EMAIL_LINK_STORAGE_KEY, email)
+}
+
+/** Call once on app load (see router guard): if the current URL is an email sign-in link, link it to the signed-in (phone) account during onboarding, or sign in with it on /signin. Returns the email that was confirmed, or null if this URL isn't an email link. */
+export async function completeEmailLinkIfPresent(): Promise<string | null> {
+  const href = window.location.href
+  if (!isSignInWithEmailLink(auth, href)) return null
+  let email = window.localStorage.getItem(EMAIL_LINK_STORAGE_KEY)
+  if (!email) {
+    // Opened on a different device/browser than where it was requested.
+    email = window.prompt('確認のため、メールアドレスをもう一度入力してください') ?? ''
+  }
+  if (!email) return null
+  if (auth.currentUser) {
+    await linkWithCredential(auth.currentUser, EmailAuthProvider.credentialWithLink(email, href))
+  } else {
+    await signInWithEmailLink(auth, email, href)
+  }
+  window.localStorage.removeItem(EMAIL_LINK_STORAGE_KEY)
+  // Strip the one-time link params so a refresh doesn't try to redeem it again.
+  window.history.replaceState(null, '', window.location.pathname)
+  return email
 }

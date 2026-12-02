@@ -9,7 +9,7 @@ AI・研究・スタートアップ等の公開メタデータを収集・分析
 
 ## v1 のスコープ
 
-- Google Sign-Inでログイン（誰でも無料機能を利用可）
+- 電話番号（SMS OTP）でサインアップ。サインイン後はさらに電話番号・メールリンク・Googleのいずれかでサインイン可（誰でも無料機能を利用可）
 - `y@aix.sc` のみが見えるAdmin画面から、個別のメールアドレスにプライベート機能を開放
 - 決済（Stripe/PayPay、ドネーション）は実装しない（v2で追加予定。`legal/TERMS.md` 4.1参照）
 
@@ -18,8 +18,8 @@ AI・研究・スタートアップ等の公開メタデータを収集・分析
 ```
 legal/            利用規約・プライバシーポリシー・特定商取引法（v2用、現時点は未使用）
 packages/web/     フロントエンド（Vue 3 + Vuetify）
-functions/        Cloud Functions（Admin allowlist操作、Gemini呼び出し）
-firestore.rules   Firestoreセキュリティルール（Admin allowlistモデル）
+functions/        Cloud Functions（電話番号サインアップのみを強制するブロッキング関数、Gemini呼び出し）
+firestore.rules   Firestoreセキュリティルール（オンボーディング＋Admin承認モデル）
 ```
 
 ## 環境

@@ -12,3 +12,10 @@ functions/lib/
 !.yarn/plugins
 !.yarn/sdks
 !.yarn/versions
+
+# One-off seed/import data and generated backups — not source, already
+# imported into Firestore; *_internal.json also holds internal planning
+# notes that shouldn't sit in git history.
+functions/scripts/drive-backup/
+functions/scripts/*_internal.json
+functions/scripts/*_public.json

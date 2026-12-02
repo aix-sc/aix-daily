@@ -8,15 +8,16 @@ rules_version = '2';
 // so scheduled crawling never runs twice and there is one source of truth
 // for research data. The dev web app reads this project's content
 // collections unauthenticated (see packages/web/src/firebase.ts, the
-// `contentDb` app). USER data (Auth-linked: allowlist, saved articles,
-// admin config) stays project-scoped — dev has its own, prod has its own.
+// `contentDb` app). USER data (Auth-linked: onboarding profile, saved
+// articles, admin config) stays project-scoped — dev has its own, prod
+// has its own.
 //
 // So, in THIS project's rules:
 //   - content collections: public read (no PII, aggregated metadata only;
 //     see legal/PRIVACY.md section 3), write only via Admin SDK / Cloud
 //     Functions (server-side crawler), never from a client.
-//   - user-scoped collections (config/allowlist, users/**): unchanged from
-//     before — admin-only / owner-only.
+//   - user-scoped collections (users/**, config/**): owner-only / admin-only
+//     (see the users/{uid} rule below for the beta-approval model).
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -29,27 +30,84 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email == 'y@aix.sc';
     }
 
-    // Admin allowlist: only y@aix.sc may read or write it.
-    match /config/allowlist/emails/{email} {
-      allow read: if isAdmin();
+    // True for a signed-in user the admin has flagged as an AIx member
+    // (users/{uid}.aixMember == true — see Admin.vue). Used to gate
+    // AIx-internal editorial content that must not be public, unlike the
+    // rest of config/* below (2026-12-01).
+    function isAixMember() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('aixMember', false) == true;
+    }
+
+    // Loose shape-check on a user's own onboarding profile write (the
+    // client has no server-side validation function for this — see
+    // functions/src/index.ts — so this is the only backstop against
+    // garbage/missing fields before an admin ever looks at the queue).
+    function validProfile(d) {
+      return d.attribute in ['hs', 'univ', 'grad', 'pro', 'researcher', 'other']
+        && d.dob is string && d.dob.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // AIx-internal editorial notes/targets on reference data (e.g. which
+    // venues are AIx's own submission targets, and the judgment behind
+    // that — see useVenuesGrantsMap.ts VenueInternal). Admin-only write;
+    // read is admin or a flagged AIx member only — deliberately NOT public
+    // like the rest of config/* below. This match must stay here, ahead
+    // of the bottom-of-file catch-all: Firestore evaluates every matching
+    // `match` block for a path and allows the request if ANY of them say
+    // yes, so a path this specific can only ever be narrowed by also
+    // narrowing what the generic catch-all matches (see below) — it can
+    // never be "overridden" by being more specific alone (2026-12-01).
+    match /config/venues_internal {
+      allow read: if isAdmin() || isAixMember();
       allow write: if isAdmin();
     }
 
-    // Any other config the admin screen needs.
+    // Same split for Grant (see useVenuesGrantsMap.ts GrantInternal):
+    // AIx's own application status/participants, admin-only write,
+    // admin-or-AIx-member read. Must stay ahead of the config/{doc}
+    // catch-all below for the same reason as venues_internal above.
+    match /config/grants_internal {
+      allow read: if isAdmin() || isAixMember();
+      allow write: if isAdmin();
+    }
+
+    // Any other config the admin screen needs, or that the frontends read
+    // as shared reference data (e.g. config/venues, config/grants — no
+    // PII, just a curated venue/grant directory).
     match /config/{doc} {
-      allow read: if isAdmin();
+      allow read: if true;
       allow write: if isAdmin();
     }
 
-    // Per-user data (saved articles, settings): each signed-in user owns
-    // their own subtree, keyed by their Firebase Auth uid. This is
-    // project-scoped — the dev project has its own test users, independent
-    // of prod's.
+    // Per-user data (saved articles, settings, onboarding profile): each
+    // signed-in user owns their own subtree, keyed by their Firebase Auth
+    // uid. This is project-scoped — the dev project has its own test
+    // users, independent of prod's.
+    //
+    // Beta access model (2026-11-30): accounts are created by phone number
+    // (see functions/src/index.ts phoneOnlySignUp). After onboarding, a
+    // user's own doc holds their profile plus `approved: false`. Only the
+    // admin (y@aix.sc) may flip `approved` — a user must never be able to
+    // grant themselves access, so `approved` is excluded from what the
+    // owner-write rule allows changing.
     match /users/{uid} {
-      allow read, write: if isSignedIn() && request.auth.uid == uid;
+      allow read: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.approved == false
+        && validProfile(request.resource.data);
+      allow update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.approved == resource.data.approved
+        && request.resource.data.get('aixMember', false) == resource.data.get('aixMember', false)
+        && validProfile(request.resource.data);
+      // Admin: full read (including listing the approval queue) and write
+      // (approve/reject), across every user's doc.
+      allow read, write: if isAdmin();
 
       match /{document=**} {
         allow read, write: if isSignedIn() && request.auth.uid == uid;
+        allow read, write: if isAdmin();
       }
     }
 
@@ -58,7 +116,23 @@ service cloud.firestore {
     // frontends read from, and it contains no personal data (see
     // legal/PRIVACY.md section 3). Write is server-side only (the crawler
     // Cloud Functions, deployed to THIS project only — never to dev).
-    match /{document=**} {
+    //
+    // Named by collection on purpose (2026-12-01 fix) — NOT a blanket
+    // `match /{document=**}`. Firestore evaluates every `match` block that
+    // matches a path and allows the request if ANY of them say yes, so a
+    // bare `{document=**}` here would also match /config/** and /users/**
+    // above and silently make them public too, regardless of what those
+    // more specific (and more restrictive) rules say. That was exactly
+    // the bug this replaces: /users/{uid} profile docs (dob, phone-linked
+    // email, etc.) and /config/* were being exposed to any unauthenticated
+    // reader by this one bottom rule. Add a line here, by name, for each
+    // new top-level content collection — never widen this back to a
+    // catch-all.
+    match /digests/{doc=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /geo/{doc=**} {
       allow read: if true;
       allow write: if false;
     }

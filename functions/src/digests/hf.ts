@@ -29,10 +29,15 @@ interface HfPaper {
 }
 
 async function fetchHfSnapshot() {
+  // The Hub API's `sort` param doesn't accept "trending" (that was never a
+  // real value — the SDK's own list-{models,datasets,spaces} types only
+  // expose "trendingScore"). /api/models happens to ignore an unrecognized
+  // sort value and falls back to its default order, which is why only the
+  // datasets endpoint was actually observed returning 400 Bad Request.
   const [models, datasets, spaces, papers] = await Promise.all([
-    fetchJson<HfModel[]>("https://huggingface.co/api/models?sort=trending&limit=15"),
-    fetchJson<HfDataset[]>("https://huggingface.co/api/datasets?sort=trending&limit=12"),
-    fetchJson<HfSpace[]>("https://huggingface.co/api/spaces?sort=trending&limit=12"),
+    fetchJson<HfModel[]>("https://huggingface.co/api/models?sort=trendingScore&limit=15"),
+    fetchJson<HfDataset[]>("https://huggingface.co/api/datasets?sort=trendingScore&limit=12"),
+    fetchJson<HfSpace[]>("https://huggingface.co/api/spaces?sort=trendingScore&limit=12"),
     fetchJson<HfPaper[]>("https://huggingface.co/api/daily_papers").catch(() => []),
   ]);
   return { models, datasets, spaces, papers };
