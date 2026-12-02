@@ -8,6 +8,11 @@ import { contentDb } from '@/firebase'
 // older/partial doc never crashes the feed.
 export type DigestSource = 'hf' | 'hn' | 'lit' | 'people' | 'startup' | 'home'
 
+/** `lit` items only — which of the 7 AIx research-theme buckets a paper
+ *  fits best, ported from the claude.ai artifact's THEMES classification
+ *  for the Literature tab's theme filter buttons. */
+export type LitTheme = 'semantic' | 'retrieval' | 'eval' | 'narrative' | 'sports' | 'agents' | 'expertise'
+
 export interface DigestItem {
   title?: string
   title_en?: string
@@ -15,6 +20,7 @@ export interface DigestItem {
   summary?: string
   summary_en?: string
   ref?: string
+  theme?: LitTheme
 }
 
 export interface DigestDoc {

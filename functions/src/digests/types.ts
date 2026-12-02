@@ -23,6 +23,12 @@ import type { GeminiUsage } from "../lib/gemini";
 
 export type DigestSource = "hf" | "hn" | "lit" | "people" | "startup" | "home";
 
+/** Theme buckets for `lit` items only — ported from the claude.ai artifact's
+ *  THEMES classification so the frontend can reproduce its per-tab theme
+ *  filter buttons (semantic/retrieval/eval/narrative/sports/agents/
+ *  expertise). Optional and unused by every other source. */
+export type LitTheme = "semantic" | "retrieval" | "eval" | "narrative" | "sports" | "agents" | "expertise";
+
 export interface DigestItem {
   title: string;
   title_en?: string;
@@ -31,6 +37,9 @@ export interface DigestItem {
   summary_en: string;
   /** free-form: arxiv id, HN item id, company name, person name, etc. */
   ref?: string;
+  /** `lit` items only — which of the 7 AIx research-theme buckets this
+   *  paper fits best, for the Literature tab's theme filter. */
+  theme?: LitTheme;
 }
 
 export interface DigestDoc {

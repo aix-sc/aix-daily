@@ -112,7 +112,12 @@ Write a JSON object with exactly these keys:
 - items: array of the 6-10 MOST relevant papers as objects
   {title, title_en, url (copy the entry's own "url" field verbatim), summary,
   summary_en, ref (the arxiv id if the url contains one, e.g. "2301.00001",
-  else the title)}.
+  else the title), theme (exactly one of: "semantic", "retrieval", "eval",
+  "narrative", "sports", "agents", "expertise" — whichever single bucket
+  fits the paper best: semantic = semantic computing/knowledge bases,
+  retrieval = search/RAG/embeddings, eval = LLM evaluation, narrative =
+  narrative/creative AI, sports = sports/endurance, agents = agents/spec-
+  driven software, expertise = computing expert judgment)}.
   summary should briefly explain WHY it's relevant to AIx's themes, not just
   restate the abstract.
 - statusNote (Japanese: note the search scope — recent arXiv preprints via

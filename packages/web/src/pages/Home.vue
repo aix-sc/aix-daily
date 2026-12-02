@@ -90,6 +90,34 @@ type ExtraTab = 'map' | 'venues' | 'grants' | 'analysis'
 type Tab = DigestSource | ExtraTab
 const EXTRA_TABS: ExtraTab[] = ['map', 'venues', 'grants', 'analysis']
 const activeTab = ref<Tab>('home')
+
+/** Literature tab theme filter — ported from the claude.ai artifact's
+ *  `#litf` buttons (semantic/retrieval/eval/narrative/sports/agents/
+ *  expertise + "all"), which filtered the paper list by the item's
+ *  `theme` field. */
+const LIT_THEME_LABELS: Record<import('@/composables/useDigests').LitTheme, { ja: string; en: string }> = {
+  semantic: { ja: '意味計算・知識ベース', en: 'Semantic computing & knowledge bases' },
+  retrieval: { ja: '検索・RAG・埋め込み', en: 'Retrieval, RAG & embeddings' },
+  eval: { ja: 'LLMの評価', en: 'LLM evaluation' },
+  narrative: { ja: '物語・クリエイティブ', en: 'Narrative & creative AI' },
+  sports: { ja: 'スポーツ・持久系', en: 'Sports & endurance' },
+  agents: { ja: 'エージェント・仕様駆動開発', en: 'Agents & spec-driven software' },
+  expertise: { ja: '専門家の判断の計算', en: 'Computing expert judgment' },
+}
+function litThemeLabel(k: string): string {
+  const t = LIT_THEME_LABELS[k as keyof typeof LIT_THEME_LABELS]
+  return t ? (lang.value === 'en' ? t.en : t.ja) : k
+}
+const litThemeFilter = ref<string>('all')
+const litThemesPresent = computed(() => {
+  const items = sources.value.lit?.items || []
+  return [...new Set(items.map((i) => i.theme).filter((t): t is NonNullable<typeof t> => !!t))]
+})
+const litFilteredItems = computed(() => {
+  const items = sources.value.lit?.items || []
+  if (litThemeFilter.value === 'all') return items
+  return items.filter((i) => i.theme === litThemeFilter.value)
+})
 const tabs = computed(() => ['home', ...SOURCE_ORDER, ...EXTRA_TABS] as Tab[])
 const isDigestTab = computed(
   () => activeTab.value === 'home' || (SOURCE_ORDER as readonly string[]).includes(activeTab.value),
@@ -998,8 +1026,18 @@ const mapWrapEl = ref<HTMLElement | null>(null)
 const mapSvgEl = ref<SVGSVGElement | null>(null)
 
 function mapWindow(): [string, string] {
-  const end = today.value
-  if (mapSpan.value === 'all') return ['0000-00-00', end]
+  // Anchored to the real calendar date (todayJst()), not `today.value` —
+  // that ref follows whichever day the Home/digest feed is currently
+  // browsing (route ?date=...), which has nothing to do with "how recent
+  // is this geo mention". Using the browsed date made the map (and the
+  // Analysis tab's embedded copy of it) go empty whenever someone had
+  // stepped the digest feed to an older day and then switched tabs.
+  const end = todayJst()
+  // The Analysis tab has no period control of its own and its caption
+  // explicitly tells the viewer this map is an unfiltered, all-time
+  // snapshot — so make that true rather than silently applying the Map
+  // tab's own `mapSpan` window underneath it.
+  if (activeTab.value === 'analysis' || mapSpan.value === 'all') return ['0000-00-00', end]
   const span = Number(mapSpan.value)
   const endDate = new Date(`${end}T00:00:00Z`)
   endDate.setUTCDate(endDate.getUTCDate() - (span - 1))
@@ -1291,11 +1329,29 @@ function wcWords(): WcWord[] {
 }
 const wcCanvas = ref<HTMLCanvasElement | null>(null)
 const trendWcCanvas = ref<HTMLCanvasElement | null>(null)
+/** The word currently selected by a click on the per-day word cloud — ported
+ *  from the claude.ai artifact's wcSel/showHits/clearHits behavior: picking
+ *  a word dims the others and filters the article list below the cloud to
+ *  items whose title/summary mention it. Only the per-day cloud (wcCanvas)
+ *  is interactive, matching the old artifact (its Analysis/Trend cloud was
+ *  not clickable either). */
+const wcSelected = ref<string | null>(null)
+/** Placed word rectangles from the most recent wcCanvas draw, in the same
+ *  CSS-pixel space used to lay them out — used for click hit-testing. */
+let wcRects: { x: number; y: number; w: number; h: number; word: string }[] = []
 /** Shared canvas word-cloud renderer: sizes words by frequency and
  *  spiral-places them, using Vuetify's own theme colors. Used for both the
  *  per-day/per-source cloud (wcCanvas) and the Analysis/Trend cloud
- *  (trendWcCanvas). */
-function renderWordCloud(cv: HTMLCanvasElement | null, words: { w: string; n: number }[], emptyMsg: string) {
+ *  (trendWcCanvas). When `rectsOut` is given, each placed word's rect (in
+ *  CSS-pixel coordinates) is pushed to it for later hit-testing, and
+ *  `selected` dims every other word so the pick stands out. */
+function renderWordCloud(
+  cv: HTMLCanvasElement | null,
+  words: { w: string; n: number }[],
+  emptyMsg: string,
+  rectsOut?: { x: number; y: number; w: number; h: number; word: string }[],
+  selected?: string | null,
+) {
   const parent = cv?.parentElement
   if (!cv || !parent) return
   const W = parent.clientWidth
@@ -1338,15 +1394,25 @@ function renderWordCloud(cv: HTMLCanvasElement | null, words: { w: string; n: nu
       const y = H / 2 + r * Math.sin(t) - th / 2
       if (x < 4 || y < 4 || x + tw > W - 4 || y + th > H - 4) continue
       if (placed.some((o) => x < o.x + o.w + 4 && x + tw + 4 > o.x && y < o.y + o.h + 2 && y + th + 2 > o.y)) continue
+      ctx.globalAlpha = selected && selected !== wd.w ? 0.25 : 1
       ctx.fillStyle = i % 3 === 0 ? primary : onSurface
       ctx.fillText(wd.w, x, y + th / 2)
+      ctx.globalAlpha = 1
       placed.push({ x, y, w: tw, h: th })
+      rectsOut?.push({ x, y, w: tw, h: th, word: wd.w })
       break
     }
   })
 }
 function drawWordCloud() {
-  renderWordCloud(wcCanvas.value, wcWords(), lang.value === 'en' ? 'No keywords for this day' : 'この日のキーワードはありません')
+  wcRects = []
+  renderWordCloud(
+    wcCanvas.value,
+    wcWords(),
+    lang.value === 'en' ? 'No keywords for this day' : 'この日のキーワードはありません',
+    wcRects,
+    wcSelected.value,
+  )
 }
 function drawTrendCloud() {
   renderWordCloud(
@@ -1356,11 +1422,65 @@ function drawTrendCloud() {
   )
 }
 watch([activeTab, date, lang, sources, home], () => {
+  wcSelected.value = null
   void nextTick().then(drawWordCloud)
 })
 watch([trendDays, lang], () => {
   void nextTick().then(drawTrendCloud)
 })
+watch([activeTab, date], () => {
+  litThemeFilter.value = 'all'
+})
+
+/** Click handling for the per-day word cloud: hit-test the click against
+ *  the last-drawn word rects and toggle selection; a click elsewhere while
+ *  a word is selected clears it (matches the old artifact's cv.onclick). */
+function onWcCanvasClick(e: MouseEvent) {
+  const cv = wcCanvas.value
+  if (!cv) return
+  const r = cv.getBoundingClientRect()
+  const x = e.clientX - r.left
+  const y = e.clientY - r.top
+  const hit = wcRects.find((o) => x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h)
+  if (hit) {
+    wcSelected.value = wcSelected.value === hit.word ? null : hit.word
+  } else if (wcSelected.value) {
+    wcSelected.value = null
+  }
+  void nextTick().then(drawWordCloud)
+}
+function onWcKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && wcSelected.value) {
+    wcSelected.value = null
+    void nextTick().then(drawWordCloud)
+  }
+}
+onMounted(() => document.addEventListener('keydown', onWcKeydown))
+onUnmounted(() => document.removeEventListener('keydown', onWcKeydown))
+
+/** The items a selected word cloud word filters down to: the current tab's
+ *  item set (aggregated across all sources on the "home" tab, or just the
+ *  active source's items on a per-source tab) whose title or summary
+ *  mentions the selected word, case-insensitively. */
+interface WcHit extends DigestItem {
+  __source: DigestSource
+}
+const wcHits = computed<WcHit[]>(() => {
+  const w = wcSelected.value
+  if (!w) return []
+  const q = w.toLowerCase()
+  const matches = (it: DigestItem) =>
+    [it.title, it.title_en, it.summary, it.summary_en].some((s) => (s || '').toLowerCase().includes(q))
+  const fromSource = (s: DigestSource): WcHit[] =>
+    (sources.value[s]?.items || []).filter(matches).map((it) => ({ ...it, __source: s }))
+  if (activeTab.value === 'home') return SOURCE_ORDER.flatMap(fromSource)
+  if ((SOURCE_ORDER as readonly string[]).includes(activeTab.value)) return fromSource(activeTab.value as DigestSource)
+  return []
+})
+function clearWcSelection() {
+  wcSelected.value = null
+  void nextTick().then(drawWordCloud)
+}
 </script>
 
 <template>
@@ -2042,7 +2162,31 @@ watch([trendDays, lang], () => {
                 </div>
               </div>
               <div class="wcbox">
-                <canvas ref="wcCanvas" class="wccanvas"></canvas>
+                <canvas ref="wcCanvas" class="wccanvas" @click="onWcCanvasClick"></canvas>
+                <button
+                  v-if="wcSelected"
+                  type="button"
+                  class="wcclear"
+                  :aria-label="lang === 'en' ? `Clear selection “${wcSelected}”` : `「${wcSelected}」の選択を解除`"
+                  @click="clearWcSelection"
+                >
+                  <span>{{ lang === 'en' ? `Clear “${wcSelected}”` : `「${wcSelected}」の選択を解除` }}</span>
+                  <b aria-hidden="true">×</b>
+                </button>
+              </div>
+              <div v-if="wcSelected" class="hits">
+                <div class="hhead">
+                  <span>{{ lang === 'en' ? `Articles mentioning “${wcSelected}” (${wcHits.length})` : `「${wcSelected}」を含む記事（${wcHits.length}件）` }}</span>
+                  <button type="button" class="hclr" @click="clearWcSelection">{{ lang === 'en' ? 'Clear' : '解除' }}</button>
+                </div>
+                <ul v-if="wcHits.length">
+                  <li v-for="(it, i) in wcHits" :key="i">
+                    <span class="tag" v-if="activeTab === 'home'">{{ SOURCE_LABELS[it.__source] }}</span>
+                    <a v-if="it.url" :href="it.url" target="_blank" rel="noopener">{{ title(it) }}</a>
+                    <span v-else>{{ title(it) }}</span>
+                  </li>
+                </ul>
+                <p v-else class="empty-hits">{{ lang === 'en' ? 'No articles mention this word.' : 'この語を含む記事はありません。' }}</p>
               </div>
               <div class="meta-line">{{ metaLine }}</div>
               <p v-if="headOverview" class="overview">{{ headOverview }}</p>
@@ -2127,8 +2271,31 @@ watch([trendDays, lang], () => {
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
                 </button>
               </h3>
-              <div v-if="sources[activeTab as DigestSource]?.items?.length" class="hot">
-                <div class="card" v-for="(item, i) in sources[activeTab as DigestSource]?.items" :key="i">
+              <!-- Literature tab only: theme filter buttons ported from the
+                   old artifact's #litf, filtering by each item's theme. -->
+              <div v-if="activeTab === 'lit' && litThemesPresent.length" class="controls litf">
+                <button type="button" :aria-pressed="litThemeFilter === 'all'" @click="litThemeFilter = 'all'">
+                  {{ lang === 'en' ? 'All' : 'すべて' }} {{ sources.lit?.items?.length ?? 0 }}
+                </button>
+                <button
+                  v-for="k in litThemesPresent"
+                  :key="k"
+                  type="button"
+                  :aria-pressed="litThemeFilter === k"
+                  @click="litThemeFilter = k"
+                >
+                  {{ litThemeLabel(k) }} {{ (sources.lit?.items || []).filter((i) => i.theme === k).length }}
+                </button>
+              </div>
+              <div
+                v-if="(activeTab === 'lit' ? litFilteredItems : sources[activeTab as DigestSource]?.items)?.length"
+                class="hot"
+              >
+                <div
+                  class="card"
+                  v-for="(item, i) in activeTab === 'lit' ? litFilteredItems : sources[activeTab as DigestSource]?.items"
+                  :key="i"
+                >
                   <div class="vhead">
                     <a v-if="item.url" :href="item.url" target="_blank" rel="noopener" class="t">{{ title(item) }}</a>
                     <span v-else class="t">{{ title(item) }}</span>
@@ -2914,6 +3081,7 @@ main {
   grid-column: 1 / span 8;
 }
 .wcbox {
+  position: relative;
   margin-top: 16px;
   border: 1px solid var(--line, #e3e3e6);
   background: var(--panel, rgba(127, 127, 127, 0.04));
@@ -2921,6 +3089,85 @@ main {
 .wccanvas {
   display: block;
   width: 100%;
+  cursor: pointer;
+}
+.wcclear {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--accent, #0071c2);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+.wcclear:hover {
+  filter: brightness(1.08);
+}
+.wcclear b {
+  font-size: 14px;
+  line-height: 1;
+}
+.hits {
+  margin-top: 12px;
+  background: var(--panel, rgba(127, 127, 127, 0.04));
+  border: 1px solid var(--line, #e3e3e6);
+  padding: 12px 16px;
+}
+.hits .hhead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.hits .hclr {
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  border: 1px solid var(--line, #e3e3e6);
+  color: var(--muted);
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.hits .hclr:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.hits ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hits li {
+  font-size: 14px;
+}
+.hits .tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  border: 1px solid var(--line, #e3e3e6);
+  border-radius: 3px;
+  padding: 1px 6px;
+  margin-right: 8px;
+}
+.hits .empty-hits {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
 .analysis .controls {
   display: flex;
