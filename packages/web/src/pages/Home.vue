@@ -3304,20 +3304,17 @@ main {
   color: var(--muted);
 }
 .dayhead > .meta-line {
-  grid-column: 1 / span 8;
+  grid-column: 1 / span 9;
   margin-top: 4px;
 }
 .dayhead > .overview {
-  /* Spans the full 12-column grid (not just the meta-line's 8) — it sits
-     below meta-line+herostats, which together already fill row 1, so
-     giving it the full width here doesn't disturb the herostats sidebar's
-     position alongside the title/meta-line above. */
-  grid-column: 1 / -1;
+  /* Left column: 75% width, aligned with meta-line above it. */
+  grid-column: 1 / span 9;
 }
 .dayhead > .herostats {
-  /* Sidebar beside meta-line/overview, mirroring the artifact's
-     .dayhead > .usage{grid-column:9/span4} pattern. */
-  grid-column: 9 / span 4;
+  /* Right sidebar: 25% width, beside meta-line/overview, mirroring the
+     artifact's .dayhead > .usage{grid-column:9/span4} pattern. */
+  grid-column: 10 / span 3;
 }
 .overview {
   font-size: 16px;
