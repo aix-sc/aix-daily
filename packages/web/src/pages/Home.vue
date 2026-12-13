@@ -3083,6 +3083,9 @@ main {
 .dayhead > .wcbox {
   grid-column: 1 / span 8;
 }
+.dayhead > .hits {
+  grid-column: 1 / span 8;
+}
 .wcbox {
   position: relative;
   margin-top: 16px;
@@ -3220,7 +3223,8 @@ main {
   }
   .dayhead > .meta-line,
   .dayhead > .overview,
-  .dayhead > .wcbox {
+  .dayhead > .wcbox,
+  .dayhead > .hits {
     grid-column: 1 / -1;
   }
 }
