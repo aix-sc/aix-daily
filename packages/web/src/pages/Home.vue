@@ -56,13 +56,11 @@ const { user, profile, isAdmin, isAixMember, loading } = useAuth()
 const route = useRoute()
 const router = useRouter()
 
-// The home icon in the masthead (App.vue) forces the signed-out public
-// landing page even while signed in, via ?public=1 — checked in the
-// top-level v-if/v-else-if below.
-// true at the signed-out top page ('/') regardless of auth state, and
-// also forceable at '/home' via ?public=1 (the masthead's house icon
-// links signed-in users back to the public page without signing out).
-const forcePublic = computed(() => route.path === '/' || route.query.public === '1')
+// true at the signed-out top page ('/top') regardless of auth state;
+// ?public=1 (on any path) is kept as a general escape hatch for linking a
+// signed-in user back to the public landing without signing out — checked
+// in the top-level v-if/v-else-if below.
+const forcePublic = computed(() => route.path === '/top' || route.query.public === '1')
 
 const features = [
   {
@@ -1923,7 +1921,7 @@ function clearWcSelection() {
                         :title="isVenueStarred(v) ? (lang === 'en' ? 'Unstar' : 'スターを外す') : (lang === 'en' ? 'Star' : 'スターする')"
                         @click="toggleVenueStar(v)"
                       >
-                        <svg viewBox="0 0 24 24" :fill="isVenueStarred(v) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
+                        <svg viewBox="0 0 24 24" :fill="isVenueStarred(v) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 1 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                       </button>
                       <button
                         v-if="v.id && isAdmin"
@@ -2483,7 +2481,7 @@ function clearWcSelection() {
                       :title="isItemStarred(item.url) ? (lang === 'en' ? 'Unstar' : 'スターを外す') : (lang === 'en' ? 'Star' : 'スターする')"
                       @click="toggleItemStar(item, activeTab as DigestSource)"
                     >
-                      <svg viewBox="0 0 24 24" :fill="isItemStarred(item.url) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
+                      <svg viewBox="0 0 24 24" :fill="isItemStarred(item.url) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 1 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                     </button>
                   </div>
                   <p v-if="summary(item)" class="s">{{ summary(item) }}</p>
@@ -3310,7 +3308,11 @@ main {
   margin-top: 4px;
 }
 .dayhead > .overview {
-  grid-column: 1 / span 8;
+  /* Spans the full 12-column grid (not just the meta-line's 8) — it sits
+     below meta-line+herostats, which together already fill row 1, so
+     giving it the full width here doesn't disturb the herostats sidebar's
+     position alongside the title/meta-line above. */
+  grid-column: 1 / -1;
 }
 .dayhead > .herostats {
   /* Sidebar beside meta-line/overview, mirroring the artifact's

@@ -39,7 +39,7 @@ function goToTodayHome() {
   }
 }
 function onBrandClick(e: MouseEvent) {
-  if (!user.value) return // signed out: let the plain router-link go to '/' (already the public page)
+  if (!user.value) return // signed out: let the plain router-link go to '/top' (the public page)
   e.preventDefault()
   goToTodayHome()
 }
@@ -80,7 +80,7 @@ onErrorCaptured((err) => {
 })
 function recoverHome() {
   crashed.value = null
-  void router.push(user.value ? '/home' : '/')
+  void router.push(user.value ? '/home' : '/top')
 }
 </script>
 
@@ -89,7 +89,7 @@ function recoverHome() {
     <header class="mast" :class="{ shrink: scrolled }">
       <div class="wrap">
         <div class="brand">
-          <router-link :to="user ? '/home' : '/'" class="brand-link" @click="onBrandClick">
+          <router-link :to="user ? '/home' : '/top'" class="brand-link" @click="onBrandClick">
             <svg class="logo" viewBox="0 0 300 300" role="img" aria-label="AIx{ }" xmlns="http://www.w3.org/2000/svg">
               <title>AIx{ }</title>
               <rect width="300" height="300" fill="url(#aixg)" />
@@ -117,32 +117,6 @@ function recoverHome() {
             </div>
           </router-link>
           <div class="hctrl">
-            <router-link
-              to="/"
-              class="homebtn"
-              :aria-label="lang === 'en' ? 'Home (signed-out top page)' : 'ホーム（サインアウト状態のトップ）'"
-              :title="lang === 'en' ? 'Home (signed-out top page)' : 'ホーム（サインアウト状態のトップ）'"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 11.5 12 4l9 7.5" />
-                <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" />
-              </svg>
-            </router-link>
-
-            <router-link
-              v-if="!loading && user && profile?.approved"
-              to="/home"
-              class="homebtn newsbtn"
-              :aria-label="lang === 'en' ? 'Home (today)' : '本日のHome'"
-              :title="lang === 'en' ? 'Home (today)' : '本日のHome'"
-              @click.prevent="goToTodayHome"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 5h12v14H4z" />
-                <path d="M8 5v14M4 9h4M4 13h4M12 9h4M12 13h4M12 17h4" />
-              </svg>
-            </router-link>
-
             <button
               type="button"
               class="langbtn"
@@ -150,7 +124,7 @@ function recoverHome() {
               :title="lang === 'ja' ? 'Switch to English' : '日本語に切り替え'"
               @click="lang = lang === 'ja' ? 'en' : 'ja'"
             >
-              <span class="flag">{{ lang === 'ja' ? '🇯🇵' : '🇺🇸' }}</span>
+              <span class="langcode">{{ lang === 'ja' ? 'JA' : 'EN' }}</span>
             </button>
 
             <template v-if="!loading">
@@ -172,7 +146,7 @@ function recoverHome() {
                 :title="lang === 'en' ? 'Starred & targets' : 'スター・ターゲット'"
                 @click="starPanelOpen = !starPanelOpen"
               >
-                <svg viewBox="0 0 24 24" :fill="starredItems.length ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
+                <svg viewBox="0 0 24 24" :fill="starredItems.length ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 1 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                 <i v-if="starredItems.length" class="fdot">{{ starredItems.length }}</i>
               </button>
               <div v-if="starPanelOpen" class="calpop starpop" role="dialog" :aria-label="lang === 'en' ? 'Starred & targets' : 'スター・ターゲット'">
@@ -191,7 +165,7 @@ function recoverHome() {
                         :title="lang === 'en' ? 'Star' : 'スター'"
                         @click="toggleItemMark(it, 'star')"
                       >
-                        <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 1 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                       </button>
                       <button
                         type="button"
@@ -436,41 +410,26 @@ function recoverHome() {
   flex: 0 0 auto;
   margin-left: auto;
 }
-.homebtn {
+.langbtn {
   width: 36px;
   height: 36px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--ink);
-}
-.homebtn:hover {
-  color: var(--accent);
-}
-.homebtn svg {
-  width: 19px;
-  height: 19px;
-}
-.langbtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 36px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
   background: none;
   color: var(--ink);
-  border: 0;
-  padding: 0 6px;
+  border: 1px solid var(--line);
+  padding: 0;
   cursor: pointer;
 }
 .langbtn:hover {
+  border-color: var(--ink);
   color: var(--accent);
 }
-.flag {
-  font-size: 16px;
+.langcode {
+  font: 700 11px var(--f-mono);
+  letter-spacing: 0.04em;
   line-height: 1;
 }
 .menu {

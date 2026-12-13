@@ -1,11 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { logPageView } from '@/firebase'
+import { logPageView, watchAuth } from '@/firebase'
 
 const routes = [
-  // '/' is the signed-out top page (Home.vue renders its public landing
-  // there regardless of auth state — see forcePublic in Home.vue); the
-  // signed-in dashboard lives at '/home'.
-  { path: '/', name: 'top', component: () => import('@/pages/Home.vue') },
+  // '/top' is the signed-out top page (Home.vue renders its public
+  // landing there regardless of auth state — see forcePublic in
+  // Home.vue); the signed-in dashboard lives at '/home'. Bare '/' is
+  // never shown itself — the beforeEach guard below sends it to
+  // whichever of the two fits the visitor, so the brand/logo click and
+  // a plain https://daily.aix.sc/ both land in the right place without
+  // waiting on a client-side auth check to repaint the page.
+  { path: '/', name: 'root', component: () => import('@/pages/Home.vue') },
+  { path: '/top', name: 'top', component: () => import('@/pages/Home.vue') },
   { path: '/home', name: 'home', component: () => import('@/pages/Home.vue') },
   // One shareable/deep-linkable URL per tab (all render the same Home.vue;
   // it reads the path to pick the tab — see TAB_PATH/PATH_TAB there).
@@ -36,6 +41,25 @@ const routes = [
 export const router = createRouter({
   history: createWebHistory(),
   routes,
+})
+
+// One-shot wait for Firebase's first auth-state callback (fires once,
+// whether or not a session is restored) — decoupled from useAuth()'s
+// component-lifecycle-driven listener so this works even on the very
+// first navigation, before any component has mounted.
+function firstAuthUser() {
+  return new Promise((resolve) => {
+    const unsub = watchAuth((u) => {
+      unsub()
+      resolve(u)
+    })
+  })
+}
+
+router.beforeEach(async (to) => {
+  if (to.path !== '/') return true
+  const user = await firstAuthUser()
+  return user ? '/home' : '/top'
 })
 
 // GA4 page_view on every client-side navigation (Firebase Analytics doesn't
