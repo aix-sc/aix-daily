@@ -1366,9 +1366,15 @@ function renderWordCloud(
   if (!ctx) return
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, W, H)
-  const root = getComputedStyle(document.documentElement)
-  const primary = `rgb(${root.getPropertyValue('--v-theme-primary').trim() || '0, 113, 194'})`
-  const onSurface = `rgb(${root.getPropertyValue('--v-theme-on-surface').trim() || '10, 10, 10'})`
+  // Read our own theme tokens from the canvas's computed style, not
+  // document.documentElement: --accent/--ink are declared on .page and
+  // its descendants (see the <style> block below), not on <html>, so a
+  // document.documentElement lookup silently misses them and falls back
+  // to Vuetify's --v-theme-primary (the app's old magenta accent, #b11099
+  // in main.ts) instead of the page's actual blue accent.
+  const cvStyle = getComputedStyle(cv)
+  const primary = cvStyle.getPropertyValue('--accent').trim() || '#0071c2'
+  const onSurface = cvStyle.getPropertyValue('--ink').trim() || '#0a0a0a'
   if (!words.length) {
     ctx.globalAlpha = 0.6
     ctx.fillStyle = onSurface
