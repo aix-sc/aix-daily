@@ -2118,8 +2118,8 @@ function clearWcSelection() {
             <div class="dayhead">
               <div class="titlerow">
                 <div class="tr-l">
-                  <h2>
-                    {{ headTitle }}
+                  <h2>{{ headTitle }}</h2>
+                  <div class="tr-k">
                     <button type="button" class="navbtn daynav" aria-label="前の日" title="前の日" @click="stepDay(-1)">‹</button>
                     <button
                       type="button"
@@ -2152,7 +2152,7 @@ function clearWcSelection() {
                     >
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
                     </button>
-                  </h2>
+                  </div>
                 </div>
                 <div class="herostats">
                   <div class="hs" :class="{ acc: i === 1 }" v-for="([l, n], i) in heroStats" :key="i">
@@ -3011,6 +3011,7 @@ main {
   gap: 16px;
   font: 400 13px var(--f-mono);
   color: var(--muted);
+  margin-top: 10px;
 }
 .srcnav {
   display: flex;
@@ -3053,6 +3054,7 @@ main {
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  text-align: right;
 }
 .hs .hn {
   font: 500 28px var(--f-mono);
