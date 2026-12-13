@@ -12,6 +12,41 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap"
       rel="stylesheet"
     />
+    <!-- The page's --f-display/--f-body/--f-mono CSS vars (see Home.vue)
+         name "Geist"/"Geist Mono" first, matching the claude.ai artifact's
+         own font stack — but Geist isn't on Google Fonts, so without these
+         links every element silently fell through to the next font in the
+         stack (Noto Sans JP / system-ui), losing the letter-spacing and
+         weight choices tuned for Geist's metrics. Fontsource packages it
+         for exactly this kind of plain <link> embedding. -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fontsource/geist@5.2.6/400.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fontsource/geist@5.2.6/500.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fontsource/geist@5.2.6/600.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fontsource/geist@5.2.6/700.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.6/400.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.6/500.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/@fontsource/geist-mono@5.2.6/600.css"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="app"></div>

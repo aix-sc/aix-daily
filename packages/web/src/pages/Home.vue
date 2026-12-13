@@ -601,6 +601,73 @@ function ttsDownload(nameHint: string, chunks: string[]) {
   a.remove()
   URL.revokeObjectURL(url)
 }
+function saveTextFile(filename: string, data: string, mimeType: string) {
+  const blob = new Blob([data], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+/** Build a standalone SVG of the per-day word cloud from the rects actually
+ *  drawn to wcCanvas — same approach as the old artifact's hxWcSvg(): the
+ *  canvas render already decided every word's x/y/font-size/weight/color,
+ *  so the export just re-emits those exact values as <text> elements
+ *  instead of re-running (and possibly drifting from) the layout. */
+function wcSvgString(): string {
+  if (!wcSize.w || !wcRects.length) return ''
+  const cv = wcCanvas.value
+  const bg = (cv && getComputedStyle(cv).backgroundColor) || getComputedStyle(document.body).backgroundColor || '#fff'
+  const ff = ((cv && getComputedStyle(cv).getPropertyValue('--f-display').trim()) || 'sans-serif').replace(/"/g, "'")
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const title = lang.value === 'en' ? 'Topic word cloud' : 'トピックのワードクラウド'
+  const tx = wcRects
+    .map(
+      (r) =>
+        `<text x="${r.x.toFixed(1)}" y="${(r.y + r.h / 2).toFixed(1)}" font-size="${r.fs}" font-weight="${r.fw}" fill="${r.fill}"${r.al < 1 ? ` fill-opacity="${r.al}"` : ''} dominant-baseline="middle">${esc(r.word)}</text>`,
+    )
+    .join('')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${wcSize.w}" height="${wcSize.h}" viewBox="0 0 ${wcSize.w} ${wcSize.h}" font-family="${esc(ff)}"><title>${esc(title)}${wcSelected.value ? ' ' + esc(wcSelected.value) : ''}</title><rect width="${wcSize.w}" height="${wcSize.h}" fill="${esc(bg)}"/>${tx}</svg>`
+}
+function saveWcSvg() {
+  const svg = wcSvgString()
+  if (!svg) return
+  saveTextFile(`aix-daily_${activeTab.value}_${today.value}_wordcloud.svg`, svg, 'image/svg+xml')
+}
+/** Download pulldown beside the page title: toggles a small menu offering
+ *  the plain-text download plus (when a word cloud is on screen) its SVG
+ *  — mirrors the old artifact's hxdl/#hxmenu ("Markdownで保存" header plus
+ *  one image option per figure, "トピックのワードクラウド" among them). */
+const dlMenuOpen = ref(false)
+function toggleDlMenu() {
+  dlMenuOpen.value = !dlMenuOpen.value
+}
+function closeDlMenu() {
+  dlMenuOpen.value = false
+}
+function onDlDownloadText() {
+  ttsDownload('page', ttsPageChunks())
+  closeDlMenu()
+}
+function onDlDownloadWcSvg() {
+  saveWcSvg()
+  closeDlMenu()
+}
+function onDlKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && dlMenuOpen.value) closeDlMenu()
+}
+onMounted(() => {
+  document.addEventListener('click', closeDlMenu)
+  document.addEventListener('keydown', onDlKeydown)
+})
+onUnmounted(() => {
+  document.removeEventListener('click', closeDlMenu)
+  document.removeEventListener('keydown', onDlKeydown)
+})
 
 function title(item: { title?: string; title_en?: string }): string {
   return (lang.value === 'en' ? item.title_en : item.title) || item.title || item.title_en || ''
@@ -1351,7 +1418,21 @@ const trendWcCanvas = ref<HTMLCanvasElement | null>(null)
 const wcSelected = ref<string | null>(null)
 /** Placed word rectangles from the most recent wcCanvas draw, in the same
  *  CSS-pixel space used to lay them out — used for click hit-testing. */
-let wcRects: { x: number; y: number; w: number; h: number; word: string }[] = []
+interface WcRect {
+  x: number
+  y: number
+  w: number
+  h: number
+  word: string
+  fs: number
+  fw: number
+  fill: string
+  al: number
+}
+let wcRects: WcRect[] = []
+/** W/H of the most recent wcCanvas draw (CSS pixels) — recorded so the
+ *  SVG export can reuse the exact canvas it was computed for. */
+let wcSize = { w: 0, h: 0 }
 /** Shared canvas word-cloud renderer: sizes words by frequency and
  *  spiral-places them, using Vuetify's own theme colors. Used for both the
  *  per-day/per-source cloud (wcCanvas) and the Analysis/Trend cloud
@@ -1362,8 +1443,9 @@ function renderWordCloud(
   cv: HTMLCanvasElement | null,
   words: WcWord[],
   emptyMsg: string,
-  rectsOut?: { x: number; y: number; w: number; h: number; word: string }[],
+  rectsOut?: WcRect[],
   selected?: string | null,
+  sizeOut?: { w: number; h: number },
 ) {
   const parent = cv?.parentElement
   if (!cv || !parent) return
@@ -1376,6 +1458,10 @@ function renderWordCloud(
   cv.height = H * dpr
   cv.style.width = `${W}px`
   cv.style.height = `${H}px`
+  if (sizeOut) {
+    sizeOut.w = W
+    sizeOut.h = H
+  }
   const ctx = cv.getContext('2d')
   if (!ctx) return
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -1436,12 +1522,14 @@ function renderWordCloud(
       const y = H / 2 + r * Math.sin(t) - th / 2
       if (x < 4 || y < 4 || x + tw > W - 4 || y + th > H - 4) continue
       if (placed.some((o) => x < o.x + o.w + 4 && x + tw + 4 > o.x && y < o.y + o.h + 2 && y + th + 2 > o.y)) continue
-      ctx.globalAlpha = selected && selected !== wd.w ? 0.25 : 1
-      ctx.fillStyle = (wd.src && col[wd.src]) || (i % 3 === 0 ? primary : onSurface)
+      const alpha = selected && selected !== wd.w ? 0.25 : 1
+      const fill = (wd.src && col[wd.src]) || (i % 3 === 0 ? primary : onSurface)
+      ctx.globalAlpha = alpha
+      ctx.fillStyle = fill
       ctx.fillText(wd.w, x, y + th / 2)
       ctx.globalAlpha = 1
       placed.push({ x, y, w: tw, h: th })
-      rectsOut?.push({ x, y, w: tw, h: th, word: wd.w })
+      rectsOut?.push({ x, y, w: tw, h: th, word: wd.w, fs, fw: fs > 24 ? 700 : 500, fill, al: alpha })
       break
     }
   })
@@ -1454,6 +1542,7 @@ function drawWordCloud() {
     lang.value === 'en' ? 'No keywords for this day' : 'この日のキーワードはありません',
     wcRects,
     wcSelected.value,
+    wcSize,
   )
 }
 function drawTrendCloud() {
@@ -1522,24 +1611,6 @@ const wcHits = computed<WcHit[]>(() => {
 function clearWcSelection() {
   wcSelected.value = null
   void nextTick().then(drawWordCloud)
-}
-/** Save a word-cloud canvas as a PNG — the daily.aix.sc equivalent of the
- *  old artifact's per-section "画像を保存（SVG）"/"トピックのワードクラウド"
- *  download option, which this page never had. */
-function saveCanvasPng(cv: HTMLCanvasElement | null, filenameBase: string) {
-  if (!cv) return
-  const a = document.createElement('a')
-  a.href = cv.toDataURL('image/png')
-  a.download = `${filenameBase}.png`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-}
-function saveWcImage() {
-  saveCanvasPng(wcCanvas.value, `aix-daily_${activeTab.value}_${date.value || 'wordcloud'}_wordcloud`)
-}
-function saveTrendWcImage() {
-  saveCanvasPng(trendWcCanvas.value, `aix-daily_trend-wordcloud_${trendPeriod.value}`)
 }
 </script>
 
@@ -2041,15 +2112,6 @@ function saveTrendWcImage() {
 
               <div class="wcbox">
                 <canvas ref="trendWcCanvas" class="wccanvas"></canvas>
-                <button
-                  type="button"
-                  class="wcsave"
-                  :aria-label="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
-                  :title="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
-                  @click="saveTrendWcImage"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-                </button>
               </div>
 
               <h3 class="subhead">{{ lang === 'en' ? 'Map' : '地図' }}</h3>
@@ -2212,29 +2274,37 @@ function saveTrendWcImage() {
                       <svg v-if="!(ttsKey === 'page' && !ttsPaused)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
                       <svg v-else viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
                     </button>
-                    <button
-                      type="button"
-                      class="hxdl"
-                      :aria-label="lang === 'en' ? 'Download as text' : 'テキストをダウンロード'"
-                      :title="lang === 'en' ? 'Download as text' : 'テキストをダウンロード'"
-                      @click="ttsDownload('page', ttsPageChunks())"
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
-                    </button>
+                    <div class="dlwrap">
+                      <button
+                        type="button"
+                        class="hxdl"
+                        :aria-label="lang === 'en' ? 'Save this page (Markdown, images)' : 'このページを保存（Markdown・画像）'"
+                        :title="lang === 'en' ? 'Save this page (Markdown, images)' : 'このページを保存（Markdown・画像）'"
+                        aria-haspopup="menu"
+                        :aria-expanded="dlMenuOpen"
+                        @click.stop="toggleDlMenu"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11m0 0l-4-4m4 4l4-4M5 21h14"/></svg>
+                      </button>
+                      <div v-if="dlMenuOpen" class="dlmenu" role="menu" @click.stop>
+                        <button type="button" role="menuitem" @click="onDlDownloadText">
+                          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3.5 1.8h6l3 3v9.4h-9z"/><path d="M9.5 1.8v3h3M5.8 8.2h4.4M5.8 10.6h4.4"/></svg>
+                          <span>{{ lang === 'en' ? 'Save as Markdown' : 'Markdownで保存' }}</span>
+                        </button>
+                        <template v-if="wcRects.length">
+                          <div class="hx-h">{{ lang === 'en' ? 'Save image (SVG)' : '画像を保存（SVG）' }}</div>
+                          <button type="button" role="menuitem" @click="onDlDownloadWcSvg">
+                            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><rect x="2" y="2.8" width="12" height="10.4" rx="1"/><circle cx="5.7" cy="6.3" r="1.2"/><path d="m2.4 12 3.8-3.6 2.6 2.4 2-1.7 2.8 2.6"/></svg>
+                            <span>{{ lang === 'en' ? 'Topic word cloud' : 'トピックのワードクラウド' }}</span>
+                          </button>
+                        </template>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
               <div class="wcbox">
                 <canvas ref="wcCanvas" class="wccanvas" @click="onWcCanvasClick"></canvas>
-                <button
-                  type="button"
-                  class="wcsave"
-                  :aria-label="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
-                  :title="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
-                  @click="saveWcImage"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-                </button>
                 <button
                   v-if="wcSelected"
                   type="button"
@@ -2857,6 +2927,68 @@ h2 .hxdl svg {
 .hxdl:hover {
   color: var(--accent);
 }
+.hxdl[aria-expanded='true'] {
+  color: var(--accent);
+}
+.dlwrap {
+  position: relative;
+  display: inline-flex;
+}
+.dlmenu {
+  position: absolute;
+  z-index: 60;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+}
+.dlmenu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  padding: 9px 10px;
+  color: var(--ink);
+  cursor: pointer;
+  min-width: 0;
+}
+.dlmenu button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.dlmenu button:hover,
+.dlmenu button:focus-visible {
+  background: var(--accent-soft, rgba(0, 113, 194, 0.08));
+  color: var(--accent);
+}
+.dlmenu button svg {
+  width: 14px;
+  height: 14px;
+  color: var(--accent);
+  flex: 0 0 auto;
+}
+.dlmenu .hx-h {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 8px 10px 2px;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+}
 .ttsbar {
   position: fixed;
   left: 0;
@@ -3174,39 +3306,28 @@ main {
   grid-column: 1 / -1;
 }
 .wcbox {
+  /* Flat hairline row, not a boxed panel — matches the artifact's current
+     ruleset: .card,.srccard,...,.wcbox,...{background:none;border:0;
+     border-top:1px solid var(--line);border-radius:0;box-shadow:none}
+     plus its own .wcbox{padding:12px 0 0}. position:relative is kept only
+     for .wcclear's absolute positioning. */
   position: relative;
   margin-top: 16px;
-  border: 1px solid var(--line, #e3e3e6);
-  background: var(--panel, rgba(127, 127, 127, 0.04));
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 12px 0 0;
 }
 .wccanvas {
   display: block;
   width: 100%;
   cursor: pointer;
 }
-.wcsave {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line, #e3e3e6);
-  background: var(--panel, #fff);
-  color: var(--ink);
-  cursor: pointer;
-  padding: 0;
-}
-.wcsave:hover {
-  border-color: var(--ink);
-}
-.wcsave svg {
-  width: 15px;
-  height: 15px;
-}
 .wcclear {
+  /* Matches the artifact's current override: .wcclear{background:var(--ink);
+     color:var(--bg);box-shadow:none;border-radius:2px} — a quiet square
+     ink/bg button, not a filled accent pill. */
   position: absolute;
   top: 8px;
   right: 8px;
@@ -3216,13 +3337,13 @@ main {
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  background: var(--accent, #0071c2);
-  color: #fff;
+  background: var(--ink);
+  color: var(--bg, #fff);
   border: 0;
-  border-radius: 999px;
+  border-radius: 2px;
   padding: 5px 12px;
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  box-shadow: none;
 }
 .wcclear:hover {
   filter: brightness(1.08);
@@ -3232,9 +3353,14 @@ main {
   line-height: 1;
 }
 .hits {
+  /* Flat hairline row (not a boxed panel) — same current-ruleset override
+     as .wcbox above; the artifact keeps .hits's own 12px/16px padding, it
+     only flattens background/border/radius. */
   margin-top: 12px;
-  background: var(--panel, rgba(127, 127, 127, 0.04));
-  border: 1px solid var(--line, #e3e3e6);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
   padding: 12px 16px;
 }
 .hits .hhead {

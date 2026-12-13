@@ -58,7 +58,7 @@ ${JSON.stringify(
 Write a JSON object with exactly these keys:
 - overview (Japanese, 3-6 sentences on today's notable threads/themes)
 - overview_en
-- keywords (6-15 Japanese keywords)
+- keywords (18-30 Japanese keywords, covering every distinct named entity/claim in the list above, not just the top few — one keyword per concrete topic, project, or company you can name from the data)
 - keywords_en
 - items: array of up to 15 objects {title, title_en, url, summary, summary_en, ref}
   (ref = the HN item id as a string). Since article bodies and comments were

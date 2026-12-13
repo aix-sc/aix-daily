@@ -47,7 +47,7 @@ ${JSON.stringify(upstream).slice(0, 80_000)}
 Write a JSON object with exactly these keys:
 - overview (Japanese, 3-6 sentences: the day's connecting threads across sources)
 - overview_en
-- keywords (6-15 Japanese keywords spanning the connected themes)
+- keywords (18-30 Japanese keywords spanning the connected themes AND the individual named entities within them)
 - keywords_en
 - items: array of 2-5 objects {title (thread title), title_en, url (best
   representative link from the upstream items), summary (the connecting

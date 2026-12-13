@@ -87,7 +87,7 @@ Feeds that could not be read this run: ${JSON.stringify(skipped)}
 Write a JSON object with exactly these keys:
 - overview (Japanese; if newItemsByPerson is empty, say the watch window was quiet)
 - overview_en
-- keywords (0-15 Japanese keywords; empty array if nothing new)
+- keywords (0-30 Japanese keywords, covering as many of today's new posts/topics by name as you reasonably can; empty array if nothing new)
 - keywords_en
 - items: array of objects {title, title_en, url, summary, summary_en, ref (person name)}
   for each new post, one per item (summary from title alone is fine; don't fabricate content)

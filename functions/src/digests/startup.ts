@@ -48,7 +48,7 @@ ${cleaned}
 Write a JSON object with exactly these keys:
 - overview (Japanese, 2-5 sentences on what kinds of startups launched)
 - overview_en
-- keywords (0-15 Japanese keywords)
+- keywords (0-30 Japanese keywords, one per launch/company/category you can name from the data)
 - keywords_en
 - items: array of objects {title (company name), title_en, url, summary (one
   line, Japanese), summary_en, ref (YC batch if known, else omit)} for each

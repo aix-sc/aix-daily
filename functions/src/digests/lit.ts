@@ -108,7 +108,7 @@ ${JSON.stringify(entries).slice(0, 60_000)}
 Write a JSON object with exactly these keys:
 - overview (Japanese, 3-6 sentences on the day's most relevant themes)
 - overview_en
-- keywords (6-15 Japanese keywords)
+- keywords (18-30 Japanese keywords, covering as many of the day's papers/topics by name as you reasonably can, not just the top few)
 - keywords_en
 - items: array of the 6-10 MOST relevant papers as objects
   {title, title_en, url (copy the entry's own "url" field verbatim), summary,

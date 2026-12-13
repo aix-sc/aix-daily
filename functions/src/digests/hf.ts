@@ -64,7 +64,7 @@ ${JSON.stringify(snapshot).slice(0, 60_000)}
 Write a JSON object with exactly these keys:
 - overview (Japanese, 3-6 sentences on what's notable across models/datasets/spaces/papers)
 - overview_en (English translation, not necessarily literal)
-- keywords (6-15 Japanese keyword strings capturing the day's themes)
+- keywords (18-30 Japanese keyword strings, one per concrete model/dataset/space/paper name you can name from the data, not just a handful of broad themes)
 - keywords_en (English equivalents, same count and order)
 - items: array of up to 12 objects {title, title_en, url, summary, summary_en, ref}
   covering the most notable trending models/datasets/spaces and 2-4 daily papers
