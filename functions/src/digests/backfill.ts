@@ -37,6 +37,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export const backfillDigest = onCall(
   {
+    region: "asia-northeast1",
     maxInstances: 2,
     timeoutSeconds: 300,
     memory: "512MiB",
