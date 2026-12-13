@@ -1306,26 +1306,39 @@ watch([activeTab, date], ([tab, d]) => {
 interface WcWord {
   w: string
   n: number
+  /** Which source contributed the most to this word's count — ported from
+   *  the artifact's wcWords(), which tracks e.by[source] per word and picks
+   *  the top one; used to color-code words by source like the artifact
+   *  does (col[wd.src]) instead of a plain alternating pattern. */
+  src?: DigestSource
 }
 function wcWords(): WcWord[] {
-  const m = new Map<string, WcWord>()
-  const add = (doc: DigestDoc | null | undefined) => {
+  const m = new Map<string, { w: string; n: number; by: Partial<Record<DigestSource, number>> }>()
+  const add = (source: DigestSource, doc: DigestDoc | null | undefined) => {
     const kw = (lang.value === 'en' ? doc?.keywords_en : doc?.keywords) ?? []
     for (const raw of kw) {
       const w = kwText(raw)
       if (!w) continue
       const key = w.toLowerCase()
-      const e = m.get(key) ?? { w, n: 0 }
-      e.n += kwCount(raw)
+      const e = m.get(key) ?? { w, n: 0, by: {} }
+      const n = kwCount(raw)
+      e.n += n
+      e.by[source] = (e.by[source] ?? 0) + n
       m.set(key, e)
     }
   }
   if (activeTab.value === 'home') {
-    SOURCE_ORDER.forEach((s) => add(sources.value[s]))
+    SOURCE_ORDER.forEach((s) => add(s, sources.value[s]))
   } else if ((SOURCE_ORDER as readonly string[]).includes(activeTab.value)) {
-    add(sources.value[activeTab.value as DigestSource])
+    add(activeTab.value as DigestSource, sources.value[activeTab.value as DigestSource])
   }
-  return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 80)
+  return [...m.values()]
+    .map((e) => {
+      const top = (Object.entries(e.by) as [DigestSource, number][]).sort((a, b) => b[1] - a[1])[0]
+      return { w: e.w, n: e.n, src: top?.[0] }
+    })
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 80)
 }
 const wcCanvas = ref<HTMLCanvasElement | null>(null)
 const trendWcCanvas = ref<HTMLCanvasElement | null>(null)
@@ -1347,7 +1360,7 @@ let wcRects: { x: number; y: number; w: number; h: number; word: string }[] = []
  *  `selected` dims every other word so the pick stands out. */
 function renderWordCloud(
   cv: HTMLCanvasElement | null,
-  words: { w: string; n: number }[],
+  words: WcWord[],
   emptyMsg: string,
   rectsOut?: { x: number; y: number; w: number; h: number; word: string }[],
   selected?: string | null,
@@ -1356,7 +1369,8 @@ function renderWordCloud(
   if (!cv || !parent) return
   const W = parent.clientWidth
   if (!W) return
-  const H = Math.max(200, Math.min(420, Math.round(W * 0.45)))
+  // Matches the artifact's drawWC() exactly: H=max(260,min(480,round(W*0.6))).
+  const H = Math.max(260, Math.min(480, Math.round(W * 0.6)))
   const dpr = window.devicePixelRatio || 1
   cv.width = W * dpr
   cv.height = H * dpr
@@ -1375,6 +1389,17 @@ function renderWordCloud(
   const cvStyle = getComputedStyle(cv)
   const primary = cvStyle.getPropertyValue('--accent').trim() || '#0071c2'
   const onSurface = cvStyle.getPropertyValue('--ink').trim() || '#0a0a0a'
+  const muted = cvStyle.getPropertyValue('--muted').trim() || '#8a8a8a'
+  const display = cvStyle.getPropertyValue('--f-display').trim() || cvStyle.fontFamily
+  // Per-source colors, matching the artifact's current (simplified) palette:
+  // --c-hn:ink, --c-people/--c-startup/--c-lit:accent(blue), --c-hf:muted.
+  const col: Partial<Record<DigestSource, string>> = {
+    hn: onSurface,
+    people: primary,
+    hf: muted,
+    startup: primary,
+    lit: primary,
+  }
   if (!words.length) {
     ctx.globalAlpha = 0.6
     ctx.fillStyle = onSurface
@@ -1385,13 +1410,14 @@ function renderWordCloud(
   }
   const mx = words[0].n
   const mn = words[words.length - 1].n
-  const maxF = Math.max(20, Math.min(46, W / 10))
-  const minF = 11
+  // Matches the artifact's drawWC(): maxF=max(22,min(56,W/9)), minF=12.
+  const maxF = Math.max(22, Math.min(56, W / 9))
+  const minF = 12
   const placed: { x: number; y: number; w: number; h: number }[] = []
   ctx.textBaseline = 'middle'
   words.forEach((wd, i) => {
     const fs = Math.round(minF + (maxF - minF) * Math.sqrt(mx === mn ? 1 : (wd.n - mn) / (mx - mn)))
-    ctx.font = `${fs > 22 ? 700 : 500} ${fs}px ${getComputedStyle(cv).fontFamily}`
+    ctx.font = `${fs > 24 ? 700 : 500} ${fs}px ${display}`
     const tw = ctx.measureText(wd.w).width
     const th = fs * 1.05
     for (let t = 0; t < 600; t += 0.08) {
@@ -1401,7 +1427,7 @@ function renderWordCloud(
       if (x < 4 || y < 4 || x + tw > W - 4 || y + th > H - 4) continue
       if (placed.some((o) => x < o.x + o.w + 4 && x + tw + 4 > o.x && y < o.y + o.h + 2 && y + th + 2 > o.y)) continue
       ctx.globalAlpha = selected && selected !== wd.w ? 0.25 : 1
-      ctx.fillStyle = i % 3 === 0 ? primary : onSurface
+      ctx.fillStyle = (wd.src && col[wd.src]) || (i % 3 === 0 ? primary : onSurface)
       ctx.fillText(wd.w, x, y + th / 2)
       ctx.globalAlpha = 1
       placed.push({ x, y, w: tw, h: th })
@@ -3087,10 +3113,14 @@ main {
   margin: 16px 0 0;
 }
 .dayhead > .wcbox {
-  grid-column: 1 / span 8;
+  /* Full width, not the 8/12 split .meta-line/.overview use — ported from
+     the claude.ai artifact's `.dayhead > .wcsec{grid-column:1/-1}`: the
+     cloud itself (and the hits panel below it) span the whole row so the
+     spiral-placement canvas has room to actually place all the words. */
+  grid-column: 1 / -1;
 }
 .dayhead > .hits {
-  grid-column: 1 / span 8;
+  grid-column: 1 / -1;
 }
 .wcbox {
   position: relative;
