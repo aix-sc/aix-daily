@@ -7,6 +7,7 @@ import { fetchJson } from "../lib/http";
 import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
 import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
 import type { DigestDoc, DigestItem } from "./types";
+import { OVERVIEW_STYLE_GUIDE } from "./writingStyle";
 
 interface HfModel {
   id: string;
@@ -53,7 +54,7 @@ export async function buildHfDigest(date: string): Promise<DigestDoc> {
     "dataset, space and daily-papers data, write a concise bilingual (Japanese " +
     "+ English) daily digest. Be factual: only state what the data shows, " +
     "note gaps/uncertainty, and never invent benchmark numbers that aren't in " +
-    "the input. Output strictly as the requested JSON shape.";
+    "the input. Output strictly as the requested JSON shape. " + OVERVIEW_STYLE_GUIDE;
 
   const prompt = `Today's date (JST): ${date}
 

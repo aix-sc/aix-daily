@@ -1415,13 +1415,23 @@ function renderWordCloud(
   const minF = 12
   const placed: { x: number; y: number; w: number; h: number }[] = []
   ctx.textBaseline = 'middle'
+  // With few words the spiral below naturally stays tight around the
+  // center (low t = small radius = plenty of free space nearby, so every
+  // word gets placed on an early loop without ever needing to spiral out)
+  // — a dense cloud and a sparse one both "work" by the algorithm's own
+  // placement-success criterion, but a sparse one ends up visually small
+  // and centrally clustered inside a much wider box. Scale the radius
+  // growth up when there are fewer words so a short list still spreads
+  // out to use the box, while leaving dense clouds (40+ words, where the
+  // artifact-matching constants above were tuned) unchanged.
+  const spread = Math.min(3, Math.max(1, Math.sqrt(40 / Math.max(words.length, 1))))
   words.forEach((wd, i) => {
     const fs = Math.round(minF + (maxF - minF) * Math.sqrt(mx === mn ? 1 : (wd.n - mn) / (mx - mn)))
     ctx.font = `${fs > 24 ? 700 : 500} ${fs}px ${display}`
     const tw = ctx.measureText(wd.w).width
     const th = fs * 1.05
     for (let t = 0; t < 600; t += 0.08) {
-      const r = 2.2 * t
+      const r = 2.2 * t * spread
       const x = W / 2 + r * Math.cos(t) * 1.5 - tw / 2
       const y = H / 2 + r * Math.sin(t) - th / 2
       if (x < 4 || y < 4 || x + tw > W - 4 || y + th > H - 4) continue
@@ -1512,6 +1522,24 @@ const wcHits = computed<WcHit[]>(() => {
 function clearWcSelection() {
   wcSelected.value = null
   void nextTick().then(drawWordCloud)
+}
+/** Save a word-cloud canvas as a PNG — the daily.aix.sc equivalent of the
+ *  old artifact's per-section "画像を保存（SVG）"/"トピックのワードクラウド"
+ *  download option, which this page never had. */
+function saveCanvasPng(cv: HTMLCanvasElement | null, filenameBase: string) {
+  if (!cv) return
+  const a = document.createElement('a')
+  a.href = cv.toDataURL('image/png')
+  a.download = `${filenameBase}.png`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+function saveWcImage() {
+  saveCanvasPng(wcCanvas.value, `aix-daily_${activeTab.value}_${date.value || 'wordcloud'}_wordcloud`)
+}
+function saveTrendWcImage() {
+  saveCanvasPng(trendWcCanvas.value, `aix-daily_trend-wordcloud_${trendPeriod.value}`)
 }
 </script>
 
@@ -2013,6 +2041,15 @@ function clearWcSelection() {
 
               <div class="wcbox">
                 <canvas ref="trendWcCanvas" class="wccanvas"></canvas>
+                <button
+                  type="button"
+                  class="wcsave"
+                  :aria-label="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
+                  :title="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
+                  @click="saveTrendWcImage"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+                </button>
               </div>
 
               <h3 class="subhead">{{ lang === 'en' ? 'Map' : '地図' }}</h3>
@@ -2149,7 +2186,7 @@ function clearWcSelection() {
           <template v-else-if="feedState === 'ready'">
             <div class="dayhead">
               <div class="titlerow">
-                <div class="tr-l">
+                <div class="tr-l" style="grid-column: 1 / -1">
                   <h2>{{ headTitle }}</h2>
                   <div class="tr-k">
                     <button type="button" class="navbtn daynav" aria-label="前の日" title="前の日" @click="stepDay(-1)">‹</button>
@@ -2186,15 +2223,18 @@ function clearWcSelection() {
                     </button>
                   </div>
                 </div>
-                <div class="herostats">
-                  <div class="hs" :class="{ acc: i === 1 }" v-for="([l, n], i) in heroStats" :key="i">
-                    <div class="hn">{{ n }}</div>
-                    <div class="hl">{{ l }}</div>
-                  </div>
-                </div>
               </div>
               <div class="wcbox">
                 <canvas ref="wcCanvas" class="wccanvas" @click="onWcCanvasClick"></canvas>
+                <button
+                  type="button"
+                  class="wcsave"
+                  :aria-label="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
+                  :title="lang === 'en' ? 'Save word cloud as image' : 'ワードクラウドを画像で保存'"
+                  @click="saveWcImage"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+                </button>
                 <button
                   v-if="wcSelected"
                   type="button"
@@ -2222,6 +2262,12 @@ function clearWcSelection() {
               </div>
               <div class="meta-line">{{ metaLine }}</div>
               <p v-if="headOverview" class="overview">{{ headOverview }}</p>
+              <div class="herostats">
+                <div class="hs" :class="{ acc: i === 1 }" v-for="([l, n], i) in heroStats" :key="i">
+                  <div class="hn">{{ n }}</div>
+                  <div class="hl">{{ l }}</div>
+                </div>
+              </div>
             </div>
 
             <!-- Home tab: an overview card per source -->
@@ -3107,6 +3153,11 @@ main {
 .dayhead > .overview {
   grid-column: 1 / span 8;
 }
+.dayhead > .herostats {
+  /* Sidebar beside meta-line/overview, mirroring the artifact's
+     .dayhead > .usage{grid-column:9/span4} pattern. */
+  grid-column: 9 / span 4;
+}
 .overview {
   font-size: 16px;
   line-height: 1.85;
@@ -3132,6 +3183,28 @@ main {
   display: block;
   width: 100%;
   cursor: pointer;
+}
+.wcsave {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line, #e3e3e6);
+  background: var(--panel, #fff);
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+}
+.wcsave:hover {
+  border-color: var(--ink);
+}
+.wcsave svg {
+  width: 15px;
+  height: 15px;
 }
 .wcclear {
   position: absolute;
@@ -3260,7 +3333,8 @@ main {
   .dayhead > .meta-line,
   .dayhead > .overview,
   .dayhead > .wcbox,
-  .dayhead > .hits {
+  .dayhead > .hits,
+  .dayhead > .herostats {
     grid-column: 1 / -1;
   }
 }

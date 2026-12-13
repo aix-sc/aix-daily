@@ -16,6 +16,7 @@ import { fetchJson } from "../lib/http";
 import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
 import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
 import type { DigestDoc, DigestItem } from "./types";
+import { OVERVIEW_STYLE_GUIDE } from "./writingStyle";
 
 // OpenAlex source id for arXiv (Cornell University) — see
 // https://api.openalex.org/sources?search=arxiv. Pulling from this one
@@ -95,7 +96,7 @@ export async function buildLitDigest(date: string): Promise<DigestDoc> {
     "research lab. Given a batch of recent arXiv preprint abstracts, pick the " +
     "ones most relevant to the lab's themes and write a concise bilingual " +
     "(Japanese + English) digest explaining why each is relevant. Do not " +
-    "invent connections that aren't plausible from the abstract alone.";
+    "invent connections that aren't plausible from the abstract alone. " + OVERVIEW_STYLE_GUIDE;
 
   const prompt = `Today's date (JST): ${date}
 

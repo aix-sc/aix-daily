@@ -9,6 +9,7 @@ import { onSchedule } from "firebase-functions/v2/scheduler";
 import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
 import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
 import type { DigestDoc, DigestItem, DigestSource } from "./types";
+import { OVERVIEW_STYLE_GUIDE } from "./writingStyle";
 
 const UPSTREAM_SOURCES: DigestSource[] = ["hf", "hn", "lit", "people", "startup"];
 
@@ -36,7 +37,7 @@ export async function buildHomeDigest(date: string): Promise<DigestDoc> {
     "provenance, human-AI role division), semantic-microscope (semantic " +
     "computing, embedding maintenance, narrative vectorization, translation), " +
     "synthetic-choreography (sports/music/narrative generative-AI " +
-    "applications). Do not force a connection that isn't there.";
+    "applications). Do not force a connection that isn't there. " + OVERVIEW_STYLE_GUIDE;
 
   const prompt = `Today's date (JST): ${date}
 

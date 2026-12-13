@@ -8,6 +8,7 @@ import { fetchJson } from "../lib/http";
 import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
 import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
 import type { DigestDoc, DigestItem } from "./types";
+import { OVERVIEW_STYLE_GUIDE } from "./writingStyle";
 
 interface HnItem {
   id: number;
@@ -39,7 +40,7 @@ export async function buildHnDigest(date: string): Promise<DigestDoc> {
     "scores, comment counts — NOT full article text or comment threads, since " +
     "this simplified crawler doesn't fetch those), write a concise bilingual " +
     "(Japanese + English) digest. Do not invent article content you weren't " +
-    "given; summarize from the title/metadata alone and say so.";
+    "given; summarize from the title/metadata alone and say so. " + OVERVIEW_STYLE_GUIDE;
 
   const prompt = `Today's date (JST): ${date}
 

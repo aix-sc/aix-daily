@@ -13,6 +13,7 @@ import { fetchText } from "../lib/http";
 import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
 import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
 import type { DigestDoc, DigestItem } from "./types";
+import { OVERVIEW_STYLE_GUIDE } from "./writingStyle";
 
 const YC_LAUNCHES_URL = "https://www.ycombinator.com/launches";
 
@@ -37,7 +38,7 @@ export async function buildStartupDigest(date: string): Promise<DigestDoc> {
     "visible, launch URL if visible) and write a concise bilingual " +
     "(Japanese + English) digest. If the page content doesn't look like a " +
     "launches listing (e.g. layout changed, or you got a login/error page), " +
-    "say so plainly in statusNote rather than fabricating launches.";
+    "say so plainly in statusNote rather than fabricating launches. " + OVERVIEW_STYLE_GUIDE;
 
   const prompt = `Today's date (JST): ${date}
 

@@ -17,6 +17,7 @@ import { fetchText, parseFeedItems, fetchAllSettled } from "../lib/http";
 import { generateJson, GEMINI_API_KEY, DEFAULT_MODEL } from "../lib/gemini";
 import { contentDb, digestDocId, todayJst } from "../lib/contentDb";
 import type { DigestDoc, DigestItem } from "./types";
+import { OVERVIEW_STYLE_GUIDE } from "./writingStyle";
 
 interface PersonConfig {
   name: string;
@@ -74,7 +75,7 @@ export async function buildPeopleDigest(date: string): Promise<DigestDoc> {
     "You are a research-digest writer for AIx{}, a Musashino University AI " +
     "research lab. Given new posts from a watched list of AI researchers " +
     "and writers, write a concise bilingual (Japanese + English) digest. " +
-    "If nothing new was posted, say so plainly rather than padding the output.";
+    "If nothing new was posted, say so plainly rather than padding the output. " + OVERVIEW_STYLE_GUIDE;
 
   const prompt = `Today's date (JST): ${date}
 
