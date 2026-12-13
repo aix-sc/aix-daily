@@ -625,7 +625,7 @@ function fmtDateDisplay(d: string | null): string {
   if (!d) return ''
   const [y, m, dd] = d.split('-').map(Number)
   const w = new Date(Date.UTC(y, m - 1, dd)).getUTCDay()
-  return lang.value === 'en' ? `${WD_EN[w]}, ${MON_EN[m - 1]} ${dd}, ${y}` : `${y}年${m}月${dd}日（${WD_JA[w]}）`
+  return lang.value === 'en' ? `${WD_EN[w]}, ${MON_EN[m - 1]} ${dd}, ${y}` : `${y}年${m}月${dd}日(${WD_JA[w]})`
 }
 
 /** The date used for "today" math on the Venue/Grant/Map tabs: the
@@ -3050,8 +3050,9 @@ main {
 .herostats {
   grid-column: span 5;
   display: flex;
-  gap: 32px;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 .hs .hn {
   font: 500 28px var(--f-mono);
@@ -3209,7 +3210,7 @@ main {
     grid-column: 1 / -1;
   }
   .herostats {
-    justify-content: flex-start;
+    align-items: flex-start;
     margin-top: 20px;
   }
   .dayhead {
