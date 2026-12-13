@@ -5,7 +5,7 @@ import { useAuth, toggleItemMark } from '@/composables/useAuth'
 import { signOut } from '@/firebase'
 import { lang } from '@/composables/useLang'
 import { scrolled } from '@/composables/useScrolled'
-import { SOURCE_LABELS, type DigestSource } from '@/composables/useDigests'
+import { SOURCE_LABELS, SOURCE_COLOR, type DigestSource } from '@/composables/useDigests'
 import {
   calendarOpen,
   hasCalendar,
@@ -156,7 +156,7 @@ function recoverHome() {
                 <ul v-else class="starlist">
                   <li v-for="it in starredItems" :key="it.id">
                     <a :href="it.url" target="_blank" rel="noopener">{{ lang === 'en' ? (it.title_en || it.title) : it.title }}</a>
-                    <span class="src">{{ SOURCE_LABELS[it.source as DigestSource] ?? it.source }}</span>
+                    <span class="src" :style="{ color: SOURCE_COLOR[it.source as DigestSource] }">{{ SOURCE_LABELS[it.source as DigestSource] ?? it.source }}</span>
                     <div class="marks">
                       <button
                         type="button"
@@ -308,6 +308,15 @@ function recoverHome() {
   --accent: #0071c2;
   --accent-soft: #eaf3fb;
   --ai-accent: #bc18f2;
+  /* Per-source brand colors — see SOURCE_COLOR in useDigests.ts and the
+     matching --c-* tokens in Home.vue's .page block (duplicated here for
+     the same reason as the rest of this token set: the starred-items
+     panel's per-item source label lives in this header, not in .page). */
+  --c-hn: #475569;
+  --c-hf: #0d9488;
+  --c-people: #2563eb;
+  --c-startup: #6366f1;
+  --c-lit: #9333ea;
   --f-display: 'Geist', 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif;
   --f-body: 'Geist', 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif;
   --f-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -323,6 +332,11 @@ function recoverHome() {
     --accent: #4aa3e8;
     --accent-soft: #10263a;
     --ai-accent: #d85cf5;
+    --c-hn: #94a3b8;
+    --c-hf: #2dd4bf;
+    --c-people: #60a5fa;
+    --c-startup: #818cf8;
+    --c-lit: #c084fc;
   }
 }
 @media (max-width: 760px) {

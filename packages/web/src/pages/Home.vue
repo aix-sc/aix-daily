@@ -22,6 +22,7 @@ import {
 } from '@/composables/useTts'
 import {
   SOURCE_LABELS,
+  SOURCE_COLOR,
   SOURCE_ORDER,
   findLatestAvailableDate,
   fetchDigest,
@@ -1478,14 +1479,16 @@ function renderWordCloud(
   const onSurface = cvStyle.getPropertyValue('--ink').trim() || '#0a0a0a'
   const muted = cvStyle.getPropertyValue('--muted').trim() || '#8a8a8a'
   const display = cvStyle.getPropertyValue('--f-display').trim() || cvStyle.fontFamily
-  // Per-source colors, matching the artifact's current (simplified) palette:
-  // --c-hn:ink, --c-people/--c-startup/--c-lit:accent(blue), --c-hf:muted.
+  // Per-source colors (see SOURCE_COLOR/--c-* in useDigests.ts/the .page
+  // theme block below) — five distinct hues so hn/hf/people/startup/lit
+  // are tellable apart in a mixed cloud (e.g. the Analysis/Trend tab),
+  // not just the 3-way ink/accent/muted split this used to collapse to.
   const col: Partial<Record<DigestSource, string>> = {
-    hn: onSurface,
-    people: primary,
-    hf: muted,
-    startup: primary,
-    lit: primary,
+    hn: cvStyle.getPropertyValue('--c-hn').trim() || onSurface,
+    hf: cvStyle.getPropertyValue('--c-hf').trim() || muted,
+    people: cvStyle.getPropertyValue('--c-people').trim() || primary,
+    startup: cvStyle.getPropertyValue('--c-startup').trim() || primary,
+    lit: cvStyle.getPropertyValue('--c-lit').trim() || primary,
   }
   if (!words.length) {
     ctx.globalAlpha = 0.6
@@ -2348,7 +2351,11 @@ function clearWcSelection() {
                 </div>
                 <ul v-if="wcHits.length">
                   <li v-for="(it, i) in wcHits" :key="i">
-                    <span class="tag" v-if="activeTab === 'home'">{{ SOURCE_LABELS[it.__source] }}</span>
+                    <span
+                      class="tag"
+                      v-if="activeTab === 'home'"
+                      :style="{ color: SOURCE_COLOR[it.__source], borderColor: SOURCE_COLOR[it.__source] }"
+                    >{{ SOURCE_LABELS[it.__source] }}</span>
                     <a v-if="it.url" :href="it.url" target="_blank" rel="noopener">{{ title(it) }}</a>
                     <span v-else>{{ title(it) }}</span>
                   </li>
@@ -2401,7 +2408,7 @@ function clearWcSelection() {
                     :disabled="!sources[s]"
                     @click="activeTab = s"
                   >
-                    <b>{{ SOURCE_LABELS[s] }}</b>
+                    <b :style="{ color: SOURCE_COLOR[s] }">{{ SOURCE_LABELS[s] }}</b>
                     <span class="ov">{{ sources[s] ? overview(sources[s]) || 'この日のダイジェストはありません' : 'この日のダイジェストはありません' }}</span>
                   </button>
                 </div>
@@ -2656,6 +2663,14 @@ function clearWcSelection() {
   --urgent: #c62828;
   --ai-accent: #bc18f2;
   --ai-accent-soft: #f7e6fd;
+  /* Per-source brand colors (see SOURCE_COLOR in useDigests.ts) — a
+     narrow cool-to-mid family (slate/teal/blue/indigo/violet) so the 5
+     sources are tellable apart without looking like a rainbow. */
+  --c-hn: #475569;
+  --c-hf: #0d9488;
+  --c-people: #2563eb;
+  --c-startup: #6366f1;
+  --c-lit: #9333ea;
   --f-display: 'Geist', 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif;
   --f-body: 'Geist', 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif;
   --f-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -2677,6 +2692,11 @@ function clearWcSelection() {
     --urgent: #e05555;
     --ai-accent: #d85cf5;
     --ai-accent-soft: #2a1530;
+    --c-hn: #94a3b8;
+    --c-hf: #2dd4bf;
+    --c-people: #60a5fa;
+    --c-startup: #818cf8;
+    --c-lit: #c084fc;
   }
 }
 @media (max-width: 760px) {

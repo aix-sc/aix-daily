@@ -48,6 +48,23 @@ export const SOURCE_LABELS: Record<DigestSource, string> = {
 
 export const SOURCE_ORDER: DigestSource[] = ['hn', 'hf', 'people', 'startup', 'lit']
 
+/** Per-source brand colors (CSS custom properties — see the --c-* tokens
+ *  declared alongside --accent/--ink/--muted in Home.vue/App.vue's theme
+ *  blocks). Used wherever a source needs to be told apart at a glance:
+ *  the word-cloud fill color, and source badges/tags (the home tab's
+ *  per-item tag, the starred-items panel's source label). A deliberately
+ *  narrow, same-family (cool-to-mid) palette — distinct hues, not stark
+ *  contrast — so five colors read as one coherent set rather than a
+ *  rainbow. `home` isn't a real source (it's the aggregated view) and
+ *  has no color of its own. */
+export const SOURCE_COLOR: Partial<Record<DigestSource, string>> = {
+  hn: 'var(--c-hn)',
+  hf: 'var(--c-hf)',
+  people: 'var(--c-people)',
+  startup: 'var(--c-startup)',
+  lit: 'var(--c-lit)',
+}
+
 /** Today's date in JST, as YYYY-MM-DD (matches the crawler's convention). */
 export function todayJst(): string {
   const now = new Date()
