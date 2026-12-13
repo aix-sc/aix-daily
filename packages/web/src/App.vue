@@ -312,11 +312,11 @@ function recoverHome() {
      matching --c-* tokens in Home.vue's .page block (duplicated here for
      the same reason as the rest of this token set: the starred-items
      panel's per-item source label lives in this header, not in .page). */
-  --c-hn: #475569;
+  --c-hn: #0e7490;
   --c-hf: #0d9488;
-  --c-people: #2563eb;
-  --c-startup: #6366f1;
-  --c-lit: #9333ea;
+  --c-people: #0284c7;
+  --c-startup: #2563eb;
+  --c-lit: #4f46e5;
   --f-display: 'Geist', 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif;
   --f-body: 'Geist', 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif;
   --f-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -332,11 +332,11 @@ function recoverHome() {
     --accent: #4aa3e8;
     --accent-soft: #10263a;
     --ai-accent: #d85cf5;
-    --c-hn: #94a3b8;
+    --c-hn: #22d3ee;
     --c-hf: #2dd4bf;
-    --c-people: #60a5fa;
-    --c-startup: #818cf8;
-    --c-lit: #c084fc;
+    --c-people: #38bdf8;
+    --c-startup: #60a5fa;
+    --c-lit: #818cf8;
   }
 }
 @media (max-width: 760px) {
