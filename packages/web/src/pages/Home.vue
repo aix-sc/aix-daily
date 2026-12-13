@@ -1499,18 +1499,17 @@ function renderWordCloud(
   // Matches the artifact's drawWC(): maxF=max(22,min(56,W/9)), minF=12.
   const maxF = Math.max(22, Math.min(56, W / 9))
   const minF = 12
-  const placed: { x: number; y: number; w: number; h: number }[] = []
+  type Laid = { x: number; y: number; w: number; h: number; word: string; fs: number; fw: number; fill: string; al: number }
+  const laidOut: Laid[] = []
   ctx.textBaseline = 'middle'
-  // With few words the spiral below naturally stays tight around the
-  // center (low t = small radius = plenty of free space nearby, so every
-  // word gets placed on an early loop without ever needing to spiral out)
-  // — a dense cloud and a sparse one both "work" by the algorithm's own
-  // placement-success criterion, but a sparse one ends up visually small
-  // and centrally clustered inside a much wider box. Scale the radius
-  // growth up when there are fewer words so a short list still spreads
-  // out to use the box, while leaving dense clouds (40+ words, where the
-  // artifact-matching constants above were tuned) unchanged.
-  const spread = Math.min(3, Math.max(1, Math.sqrt(40 / Math.max(words.length, 1))))
+  // Pass 1 — place every word with the spiral, at a fixed moderate
+  // spread. The spiral's only job here is to avoid collisions; it is not
+  // responsible for filling the box (that used to be tuned via a
+  // word-count-dependent "spread" multiplier, which either clustered
+  // everything in the center for a short list or left wide gaps for a
+  // mid-size one — the box size and the content size are independent,
+  // so no single spread constant gets both right).
+  const spread = 1.3
   words.forEach((wd, i) => {
     const fs = Math.round(minF + (maxF - minF) * Math.sqrt(mx === mn ? 1 : (wd.n - mn) / (mx - mn)))
     ctx.font = `${fs > 24 ? 700 : 500} ${fs}px ${display}`
@@ -1521,18 +1520,43 @@ function renderWordCloud(
       const x = W / 2 + r * Math.cos(t) * 1.5 - tw / 2
       const y = H / 2 + r * Math.sin(t) - th / 2
       if (x < 4 || y < 4 || x + tw > W - 4 || y + th > H - 4) continue
-      if (placed.some((o) => x < o.x + o.w + 4 && x + tw + 4 > o.x && y < o.y + o.h + 2 && y + th + 2 > o.y)) continue
+      if (laidOut.some((o) => x < o.x + o.w + 4 && x + tw + 4 > o.x && y < o.y + o.h + 2 && y + th + 2 > o.y)) continue
       const alpha = selected && selected !== wd.w ? 0.25 : 1
       const fill = (wd.src && col[wd.src]) || (i % 3 === 0 ? primary : onSurface)
-      ctx.globalAlpha = alpha
-      ctx.fillStyle = fill
-      ctx.fillText(wd.w, x, y + th / 2)
-      ctx.globalAlpha = 1
-      placed.push({ x, y, w: tw, h: th })
-      rectsOut?.push({ x, y, w: tw, h: th, word: wd.w, fs, fw: fs > 24 ? 700 : 500, fill, al: alpha })
+      laidOut.push({ x, y, w: tw, h: th, word: wd.w, fs, fw: fs > 24 ? 700 : 500, fill, al: alpha })
       break
     }
   })
+  // Pass 2 — fit the actual placed bounding box to the canvas. Whatever
+  // area pass 1 ended up using (a tight cluster for a short list, a
+  // lopsided blob when one word's weight dwarfs the rest), rescale and
+  // recenter it so the cloud always fills the available box instead of
+  // floating in a sea of margin.
+  if (laidOut.length) {
+    const bx0 = Math.min(...laidOut.map((o) => o.x))
+    const by0 = Math.min(...laidOut.map((o) => o.y))
+    const bx1 = Math.max(...laidOut.map((o) => o.x + o.w))
+    const by1 = Math.max(...laidOut.map((o) => o.y + o.h))
+    const bw = Math.max(1, bx1 - bx0)
+    const bh = Math.max(1, by1 - by0)
+    const margin = 10
+    const scale = Math.min(2.2, Math.max(1, Math.min((W - margin * 2) / bw, (H - margin * 2) / bh)))
+    const ox = W / 2 - ((bx0 + bx1) / 2) * scale
+    const oy = H / 2 - ((by0 + by1) / 2) * scale
+    laidOut.forEach((o) => {
+      const fs = Math.max(10, Math.round(o.fs * scale))
+      const x = o.x * scale + ox
+      const y = o.y * scale + oy
+      const w = o.w * scale
+      const h = o.h * scale
+      ctx.font = `${o.fw} ${fs}px ${display}`
+      ctx.globalAlpha = o.al
+      ctx.fillStyle = o.fill
+      ctx.fillText(o.word, x, y + h / 2)
+      ctx.globalAlpha = 1
+      rectsOut?.push({ x, y, w, h, word: o.word, fs, fw: o.fw, fill: o.fill, al: o.al })
+    })
+  }
 }
 function drawWordCloud() {
   wcRects = []
