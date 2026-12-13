@@ -77,7 +77,7 @@ async function fetchRecentArxivViaOpenAlex(days = 5, limit = 40): Promise<ArxivE
     }));
 }
 
-async function buildLitDigest(date: string): Promise<DigestDoc> {
+export async function buildLitDigest(date: string): Promise<DigestDoc> {
   const entries = await fetchRecentArxivViaOpenAlex();
 
   // AIx's relevance guide (config/aix.relevanceGuide_en in the old system)

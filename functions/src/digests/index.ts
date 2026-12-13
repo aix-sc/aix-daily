@@ -9,9 +9,10 @@
  * never in -dev) — deploy this file only when targeting the prod project:
  *   firebase use prod && firebase deploy --only functions
  */
-export { hfDigest } from "./hf";
-export { hnDigest } from "./hn";
-export { litDigest } from "./lit";
-export { peopleDigest } from "./people";
-export { startupDigest } from "./startup";
-export { homeDigest } from "./home";
+export { hfDigest, buildHfDigest } from "./hf";
+export { hnDigest, buildHnDigest } from "./hn";
+export { litDigest, buildLitDigest } from "./lit";
+export { peopleDigest, buildPeopleDigest } from "./people";
+export { startupDigest, buildStartupDigest } from "./startup";
+export { homeDigest, buildHomeDigest } from "./home";
+export { backfillDigest } from "./backfill";

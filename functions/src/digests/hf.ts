@@ -43,7 +43,7 @@ async function fetchHfSnapshot() {
   return { models, datasets, spaces, papers };
 }
 
-async function buildHfDigest(date: string): Promise<DigestDoc> {
+export async function buildHfDigest(date: string): Promise<DigestDoc> {
   const snapshot = await fetchHfSnapshot();
 
   const systemInstruction =

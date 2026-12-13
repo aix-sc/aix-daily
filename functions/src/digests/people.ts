@@ -34,7 +34,7 @@ async function loadLastSeen(): Promise<Record<string, string>> {
   return (snap.data() as Record<string, string> | undefined) ?? {};
 }
 
-async function buildPeopleDigest(date: string): Promise<DigestDoc> {
+export async function buildPeopleDigest(date: string): Promise<DigestDoc> {
   const watchlist = await loadWatchlist();
   const lastSeen = await loadLastSeen();
 

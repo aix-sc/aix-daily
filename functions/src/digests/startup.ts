@@ -25,7 +25,7 @@ function stripHtmlNoise(html: string): string {
     .slice(0, 80_000);
 }
 
-async function buildStartupDigest(date: string): Promise<DigestDoc> {
+export async function buildStartupDigest(date: string): Promise<DigestDoc> {
   const html = await fetchText(YC_LAUNCHES_URL, { timeoutMs: 20_000 });
   const cleaned = stripHtmlNoise(html);
 

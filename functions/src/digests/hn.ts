@@ -30,7 +30,7 @@ async function fetchTopStories(n = 25): Promise<HnItem[]> {
   return items.filter((i): i is HnItem => !!i && i.type === "story" && !!i.title);
 }
 
-async function buildHnDigest(date: string): Promise<DigestDoc> {
+export async function buildHnDigest(date: string): Promise<DigestDoc> {
   const stories = await fetchTopStories(25);
 
   const systemInstruction =

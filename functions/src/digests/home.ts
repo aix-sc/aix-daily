@@ -22,7 +22,7 @@ async function loadUpstream(date: string) {
   return docs;
 }
 
-async function buildHomeDigest(date: string): Promise<DigestDoc> {
+export async function buildHomeDigest(date: string): Promise<DigestDoc> {
   const upstream = await loadUpstream(date);
   const missing = upstream.filter((u) => !u.data).map((u) => u.source);
 
