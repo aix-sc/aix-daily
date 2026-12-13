@@ -2,7 +2,11 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { logPageView } from '@/firebase'
 
 const routes = [
-  { path: '/', name: 'home', component: () => import('@/pages/Home.vue') },
+  // '/' is the signed-out top page (Home.vue renders its public landing
+  // there regardless of auth state — see forcePublic in Home.vue); the
+  // signed-in dashboard lives at '/home'.
+  { path: '/', name: 'top', component: () => import('@/pages/Home.vue') },
+  { path: '/home', name: 'home', component: () => import('@/pages/Home.vue') },
   // One shareable/deep-linkable URL per tab (all render the same Home.vue;
   // it reads the path to pick the tab — see TAB_PATH/PATH_TAB there).
   { path: '/hn', name: 'tab-hn', component: () => import('@/pages/Home.vue') },

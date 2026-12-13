@@ -32,10 +32,10 @@ const router = useRouter()
 // so ask Home.vue (via onGoHome) to reset its own activeTab/date instead of
 // relying on a navigation that wouldn't remount it.
 function goToTodayHome() {
-  if (route.path === '/' && route.query.public !== '1') {
+  if (route.path === '/home') {
     onGoHome?.()
   } else {
-    void router.push('/')
+    void router.push('/home')
   }
 }
 function onBrandClick(e: MouseEvent) {
@@ -80,7 +80,7 @@ onErrorCaptured((err) => {
 })
 function recoverHome() {
   crashed.value = null
-  void router.push('/')
+  void router.push(user.value ? '/home' : '/')
 }
 </script>
 
@@ -89,7 +89,7 @@ function recoverHome() {
     <header class="mast" :class="{ shrink: scrolled }">
       <div class="wrap">
         <div class="brand">
-          <router-link to="/" class="brand-link" @click="onBrandClick">
+          <router-link :to="user ? '/home' : '/'" class="brand-link" @click="onBrandClick">
             <svg class="logo" viewBox="0 0 300 300" role="img" aria-label="AIx{ }" xmlns="http://www.w3.org/2000/svg">
               <title>AIx{ }</title>
               <rect width="300" height="300" fill="url(#aixg)" />
@@ -118,12 +118,12 @@ function recoverHome() {
           </router-link>
           <div class="hctrl">
             <router-link
-              :to="{ path: '/', query: { public: '1' } }"
+              to="/"
               class="homebtn"
               :aria-label="lang === 'en' ? 'Home (signed-out top page)' : 'ホーム（サインアウト状態のトップ）'"
               :title="lang === 'en' ? 'Home (signed-out top page)' : 'ホーム（サインアウト状態のトップ）'"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 11.5 12 4l9 7.5" />
                 <path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9" />
               </svg>
@@ -131,13 +131,13 @@ function recoverHome() {
 
             <router-link
               v-if="!loading && user && profile?.approved"
-              to="/"
+              to="/home"
               class="homebtn newsbtn"
               :aria-label="lang === 'en' ? 'Home (today)' : '本日のHome'"
               :title="lang === 'en' ? 'Home (today)' : '本日のHome'"
               @click.prevent="goToTodayHome"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 5h12v14H4z" />
                 <path d="M8 5v14M4 9h4M4 13h4M12 9h4M12 13h4M12 17h4" />
               </svg>
@@ -172,7 +172,7 @@ function recoverHome() {
                 :title="lang === 'en' ? 'Starred & targets' : 'スター・ターゲット'"
                 @click="starPanelOpen = !starPanelOpen"
               >
-                <svg viewBox="0 0 24 24" :fill="starredItems.length ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
+                <svg viewBox="0 0 24 24" :fill="starredItems.length ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>
                 <i v-if="starredItems.length" class="fdot">{{ starredItems.length }}</i>
               </button>
               <div v-if="starPanelOpen" class="calpop starpop" role="dialog" :aria-label="lang === 'en' ? 'Starred & targets' : 'スター・ターゲット'">
@@ -217,7 +217,7 @@ function recoverHome() {
                 :title="lang === 'en' ? 'Calendar' : 'カレンダー'"
                 @click="calendarOpen = !calendarOpen"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="5" width="18" height="16" rx="2" />
                   <path d="M3 10h18M8 3v4M16 3v4" />
                 </svg>

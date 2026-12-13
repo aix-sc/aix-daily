@@ -59,7 +59,10 @@ const router = useRouter()
 // The home icon in the masthead (App.vue) forces the signed-out public
 // landing page even while signed in, via ?public=1 — checked in the
 // top-level v-if/v-else-if below.
-const forcePublic = computed(() => route.query.public === '1')
+// true at the signed-out top page ('/') regardless of auth state, and
+// also forceable at '/home' via ?public=1 (the masthead's house icon
+// links signed-in users back to the public page without signing out).
+const forcePublic = computed(() => route.path === '/' || route.query.public === '1')
 
 const features = [
   {
@@ -128,7 +131,7 @@ const isDigestTab = computed(
 // route is the source of truth on load/navigation; activeTab/date changes
 // are mirrored back into it so the address bar always matches the screen.
 const TAB_PATH: Record<Tab, string> = {
-  home: '/',
+  home: '/home',
   hn: '/hn',
   hf: '/hf',
   people: '/people',
@@ -1361,7 +1364,7 @@ watch(
 )
 watch([activeTab, date], ([tab, d]) => {
   if (suppressRouteSync || forcePublic.value) return
-  const path = TAB_PATH[tab] ?? '/'
+  const path = TAB_PATH[tab] ?? '/home'
   const query = isDigestTab.value && d ? { date: d.replace(/-/g, '') } : {}
   if (route.path === path && JSON.stringify(route.query) === JSON.stringify(query)) return
   void router.replace({ path, query })

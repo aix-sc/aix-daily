@@ -155,7 +155,7 @@ async function submit() {
 }
 
 function goHome() {
-  router.replace('/')
+  router.replace('/home')
 }
 </script>
 

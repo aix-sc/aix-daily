@@ -43,7 +43,7 @@ async function goNext() {
   const u = user.value
   if (!u) return
   const profile = await fetchProfileOnce(u.uid)
-  await router.replace(profile ? String(route.query.next || '/') : '/onboarding')
+  await router.replace(profile ? String(route.query.next || '/home') : '/onboarding')
 }
 
 function explain(e: unknown): string {
