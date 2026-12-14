@@ -3496,8 +3496,22 @@ main {
     grid-column: 1 / -1;
   }
   .herostats {
+    /* Below the abstract (its DOM position in .dayhead already puts it
+       there), left-aligned, and the number/label pairs laid out
+       side-by-side instead of stacked — the desktop sidebar's
+       column/flex-end/right-align only makes sense next to the
+       abstract, not underneath it. */
+    flex-direction: row;
+    flex-wrap: wrap;
     align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 20px;
     margin-top: 20px;
+  }
+  .hs {
+    align-items: flex-start;
+    text-align: left;
   }
   .dayhead {
     grid-template-columns: minmax(0, 1fr);
